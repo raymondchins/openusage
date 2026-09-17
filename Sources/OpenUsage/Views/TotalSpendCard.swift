@@ -1,23 +1,28 @@
 import AppKit
 import SwiftUI
 
-/// The dashboard's cross-provider Total Spend section: a native segmented period picker
-/// (Today / Yesterday / Last 30 Days) over a donut ring whose segments are each provider's share of
+/// The dashboard's cross-provider Total Spend section: the sticky period picker
+/// (Today / 7 Days / 30 Days / MTD / custom range) over a donut ring whose segments are each provider's share of
 /// the selected metric, with the total in the center and a ranked legend beside it. The title is a
 /// pull-down menu for Cost / Cost/MTok / Tokens. Data comes from `TotalSpendAggregator` over
 /// the same snapshots the provider cards render. Shown whenever any enabled provider tracks spend
 /// (`LayoutStore.hasSpendCapableProvider`) and the toggle at the top of Settings is on; a period
 /// (or metric) with nothing to show uses a quiet empty state instead of hiding the card.
 struct TotalSpendCard: View {
+    var apiUsage: Bool = false
+    var combined: Bool = false
+    var showsPeriodPicker: Bool = true
+    var providerIDs: Set<String>? = nil
     @Environment(LayoutStore.self) private var layout
     @Environment(WidgetDataStore.self) private var dataStore
     @Environment(\.colorScheme) private var colorScheme
-    @Namespace private var pickerNamespace
 
     /// The selected period survives popover closes and relaunches, like the meter-style toggles.
     @AppStorage(TotalSpendSetting.periodKey) private var periodRawValue = TotalSpendPeriod.today.rawValue
     /// The selected metric (Cost / Cost/MTok / Tokens) survives the same way.
     @AppStorage(TotalSpendSetting.metricKey) private var metricRawValue = TotalSpendMetric.cost.rawValue
+    @AppStorage(CustomTotalSpendRangeSetting.startKey) private var customStartTimestamp = 0.0
+    @AppStorage(CustomTotalSpendRangeSetting.endKey) private var customEndTimestamp = 0.0
     @AppStorage(DensitySetting.key) private var density = DensitySetting.regular
 
     private var period: TotalSpendPeriod {
@@ -32,11 +37,23 @@ struct TotalSpendCard: View {
     /// `LayoutStore.spendCapableProviders`), so a provider stays counted even when its own rows are
     /// hidden in Customize, and providers with merely similar-looking dollar rows never leak in.
     private var providers: [Provider] {
-        layout.spendCapableProviders
+        layout.spendCapableProviders.filter { provider in
+            (providerIDs?.contains(provider.id) ?? true)
+                && (combined || APIUsageScope.contains(provider.id) == apiUsage)
+        }
+    }
+
+    private var customRange: ClosedRange<Date>? {
+        CustomTotalSpendRangeSetting.range(startTimestamp: customStartTimestamp, endTimestamp: customEndTimestamp)
     }
 
     private var total: TotalSpend {
-        TotalSpendAggregator.total(for: period, providers: providers, snapshots: dataStore.snapshots)
+        TotalSpendAggregator.total(
+            for: period,
+            providers: providers,
+            snapshots: dataStore.snapshots,
+            customRange: customRange
+        )
     }
 
     private var projection: TotalSpendProjection {
@@ -85,7 +102,7 @@ struct TotalSpendCard: View {
             }
         } label: {
             HStack(spacing: 4) {
-                Text(metric.title)
+                Text(combined ? "Total \(metric.title)" : apiUsage ? "API \(metric.title)" : "Local \(metric.title)")
                     .font(.system(size: density.headerPointSize, weight: .semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
@@ -105,7 +122,21 @@ struct TotalSpendCard: View {
     /// tooltip lie about what the total reflects.
     private var infoTooltip: String {
         let names = providers.map(\.displayName)
-        return "Only includes \(names.formatted(.list(type: .and)))."
+        let explanation = combined
+            ? "Combined estimates + API usage; may overlap, not a bill. API uses UTC; 30-day API reports exclude today. Missing data is excluded."
+            : apiUsage
+            ? "API usage · UTC dates. 7 Days includes today; 30-day reports exclude today. Missing history is excluded, not zero."
+            : "Local token-cost estimates — not subscription charges. API billing is shown separately."
+        let missing = providers.filter { provider in !total.slices.contains { $0.provider.id == provider.id } }
+            .map { "\($0.displayName): no usable data or zero usage for this period" }
+        let excludingToday = providers.filter {
+            TotalSpendAggregator.excludesToday(providerID: $0.id, period: period, customRange: customRange)
+        }.map { "\($0.displayName): completed UTC days only; today is not included" }
+        let partial = period == .custom && TotalSpendAggregator.customRangeIsPartial(customRange)
+            ? ["Custom range starts before retained daily history (30 days plus today); earlier days are missing."]
+            : []
+        return ([explanation, "Only includes \(names.formatted(.list(type: .and)))."] + partial + excludingToday + missing)
+            .joined(separator: "\n\n")
     }
 
     private var shareButton: some View {
@@ -123,7 +154,9 @@ struct TotalSpendCard: View {
 
     private var card: some View {
         VStack(spacing: 12) {
-            periodPicker
+            if showsPeriodPicker {
+                periodPicker
+            }
             if projection.isEmpty {
                 emptyState
             } else {
@@ -153,39 +186,7 @@ struct TotalSpendCard: View {
     /// with the Tahoe look. The selected segment is a Liquid Glass capsule (frosted material on
     /// macOS 15) that slides between segments via `matchedGeometryEffect`.
     private var periodPicker: some View {
-        HStack(spacing: 2) {
-            ForEach(TotalSpendPeriod.allCases) { candidate in
-                periodSegment(candidate)
-            }
-        }
-        .padding(3)
-        .background(.quinary, in: Capsule())
-        .frame(maxWidth: .infinity)
-    }
-
-    private func periodSegment(_ candidate: TotalSpendPeriod) -> some View {
-        let isSelected = candidate == period
-        return Button {
-            periodRawValue = candidate.rawValue
-        } label: {
-            Text(candidate.shortLabel)
-                .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
-                .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 4)
-                .frame(maxWidth: .infinity)
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .background {
-            if isSelected {
-                Capsule()
-                    .fill(.background)
-                    .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
-                    .matchedGeometryEffect(id: "totalSpendPeriod", in: pickerNamespace)
-            }
-        }
-        .animation(Motion.spring, value: periodRawValue)
+        TotalSpendPeriodPicker()
     }
 
     /// A metric/period combination with nothing to show mirrors the spend tiles' "No data" rule —
@@ -196,6 +197,139 @@ struct TotalSpendCard: View {
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
+    }
+}
+
+/// Persistence and normalization for the calendar range. Timestamps are used instead of formatted
+/// strings so `DatePicker` can round-trip without a formatter-dependent migration.
+enum CustomTotalSpendRangeSetting {
+    static let startKey = "openusage.totalSpend.customRange.start"
+    static let endKey = "openusage.totalSpend.customRange.end"
+
+    static func defaultRange(now: Date = Date(), calendar: Calendar = .current) -> ClosedRange<Date> {
+        let end = calendar.startOfDay(for: now)
+        let start = calendar.date(from: calendar.dateComponents([.year, .month], from: end)) ?? end
+        return start...end
+    }
+
+    static func range(startTimestamp: Double, endTimestamp: Double) -> ClosedRange<Date>? {
+        guard startTimestamp > 0, endTimestamp > 0 else { return nil }
+        let start = Date(timeIntervalSince1970: startTimestamp)
+        let end = Date(timeIntervalSince1970: endTimestamp)
+        guard start <= end else { return nil }
+        return start...end
+    }
+}
+
+/// Sticky total-spend period switcher. The calendar button is the custom-range segment: it opens
+/// the picker and becomes selected only after the user applies a valid inclusive range.
+struct TotalSpendPeriodPicker: View {
+    @AppStorage(TotalSpendSetting.periodKey) private var periodRawValue = TotalSpendPeriod.today.rawValue
+    @AppStorage(CustomTotalSpendRangeSetting.startKey) private var customStartTimestamp = 0.0
+    @AppStorage(CustomTotalSpendRangeSetting.endKey) private var customEndTimestamp = 0.0
+    @State private var showsCustomRangePicker = false
+    @State private var draftStart = Date()
+    @State private var draftEnd = Date()
+    @Namespace private var selectionNamespace
+
+    private var period: TotalSpendPeriod {
+        TotalSpendPeriod(rawValue: periodRawValue) ?? .today
+    }
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach([TotalSpendPeriod.today, .last7, .last30, .monthToDate]) { option in
+                periodButton(option)
+            }
+            customRangeButton
+        }
+        .padding(3)
+        .background(.quinary, in: Capsule())
+        .frame(maxWidth: .infinity)
+        .animation(Motion.spring, value: periodRawValue)
+    }
+
+    private func periodButton(_ option: TotalSpendPeriod) -> some View {
+        let selected = period == option
+        return Button {
+            periodRawValue = option.rawValue
+        } label: {
+            Text(option.shortLabel)
+                .font(.system(size: 11, weight: selected ? .semibold : .medium))
+                .foregroundStyle(selected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 4)
+                .frame(maxWidth: .infinity)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .background { selectionBackground(when: selected) }
+    }
+
+    private var customRangeButton: some View {
+        let selected = period == .custom
+        return Button {
+            let saved = CustomTotalSpendRangeSetting.range(
+                startTimestamp: customStartTimestamp,
+                endTimestamp: customEndTimestamp
+            ) ?? CustomTotalSpendRangeSetting.defaultRange()
+            // A saved range can age past the retained window; reopen it clamped to what exists.
+            let earliest = TotalSpendAggregator.retainedHistoryStart()
+            draftEnd = max(saved.upperBound, earliest)
+            draftStart = min(max(saved.lowerBound, earliest), draftEnd)
+            showsCustomRangePicker = true
+        } label: {
+            Image(systemName: "calendar")
+                .font(.system(size: 11, weight: selected ? .semibold : .medium))
+                .foregroundStyle(selected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Custom Date Range")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .background { selectionBackground(when: selected) }
+        .popover(isPresented: $showsCustomRangePicker, arrowEdge: .top) {
+            customRangePopover
+        }
+    }
+
+    @ViewBuilder
+    private func selectionBackground(when selected: Bool) -> some View {
+        if selected {
+            Capsule()
+                .fill(.background)
+                .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
+                .matchedGeometryEffect(id: "totalSpendPeriod", in: selectionNamespace)
+        }
+    }
+
+    private var customRangePopover: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Custom Date Range")
+                .font(.headline)
+            // Daily history is retained for today plus the previous 30 days; earlier dates would only
+            // produce a silently partial total, so they aren't offered.
+            DatePicker("From", selection: $draftStart,
+                       in: TotalSpendAggregator.retainedHistoryStart()...draftEnd, displayedComponents: .date)
+            DatePicker("To", selection: $draftEnd, in: draftStart...Date(), displayedComponents: .date)
+            HStack {
+                Spacer()
+                Button("Cancel") { showsCustomRangePicker = false }
+                Button("Apply") {
+                    let calendar = Calendar.current
+                    customStartTimestamp = calendar.startOfDay(for: draftStart).timeIntervalSince1970
+                    customEndTimestamp = calendar.startOfDay(for: draftEnd).timeIntervalSince1970
+                    periodRawValue = TotalSpendPeriod.custom.rawValue
+                    showsCustomRangePicker = false
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(16)
+        .frame(width: 270)
     }
 }
 
@@ -223,6 +357,7 @@ struct TotalSpendRingContent: View {
             ring
             legend
         }
+        .frame(minWidth: 0, maxWidth: .infinity)
     }
 
     // MARK: - Ring
@@ -324,7 +459,7 @@ struct TotalSpendRingContent: View {
                 legendRow(slice)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
     }
 
     private func legendRow(_ slice: TotalSpendProjectedSlice) -> some View {
@@ -336,6 +471,8 @@ struct TotalSpendRingContent: View {
                 .font(.system(size: density.supportingPointSize))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 8)
             // Tokens always abbreviate in the legend (12.4M), matching spend rows elsewhere —
             // `.full` would spill every digit. Cost modes keep cents via `.row` / `.full`.

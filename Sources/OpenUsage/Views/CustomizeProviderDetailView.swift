@@ -32,6 +32,12 @@ struct CustomizeProviderDetailView: View {
                     .simultaneousGesture(metricDragGesture())
                 if let keyProvider = container.apiKeyProviders.first(where: { $0.provider.id == providerID }) {
                     APIKeysSection(provider: keyProvider)
+                    if let openRouter = keyProvider as? OpenRouterProvider {
+                        OpenRouterManagementKeySection(provider: openRouter)
+                    }
+                    if providerID == "vercelgateway" {
+                        VercelReportSettingsView()
+                    }
                 }
                 if providerID == "codex" {
                     CodexPricingSection()

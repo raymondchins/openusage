@@ -54,6 +54,8 @@ struct SettingsScreen: View {
         // Same section rhythm as the dashboard and Customize (all read the density setting).
         VStack(alignment: .leading, spacing: density.sectionSpacing) {
             generalSection
+            dashboardOverviewSection
+            dashboardScopesSection
             ICloudSyncSettingsSection(sync: container.iCloudSync)
             appearanceSection
             usageDisplaySection
@@ -182,6 +184,40 @@ struct SettingsScreen: View {
         }
     }
 
+    private var dashboardScopesSection: some View {
+        section("Provider Scopes") {
+            ForEach(container.registry.providers) { provider in
+                row(provider.displayName) {
+                    picker(
+                        Binding(
+                            get: { container.dashboardScopes.scope(for: provider.id) },
+                            set: { container.dashboardScopes.setScope($0, for: provider.id) }
+                        ),
+                        options: DashboardScope.allCases,
+                        label: \DashboardScope.label
+                    )
+                }
+            }
+        }
+    }
+
+    private var dashboardOverviewSection: some View {
+        section("Dashboard Overview") {
+            ForEach(DashboardScope.allCases) { scope in
+                row(scope.label) {
+                    picker(
+                        Binding(
+                            get: { container.dashboardScopes.overviewEmphasis(for: scope) },
+                            set: { container.dashboardScopes.setOverviewEmphasis($0, for: scope) }
+                        ),
+                        options: DashboardOverviewEmphasis.allCases,
+                        label: \DashboardOverviewEmphasis.label
+                    )
+                }
+            }
+        }
+    }
+
     private var usageDisplaySection: some View {
         @Bindable var store = container.dataStore
         return section("Usage Display") {
@@ -215,7 +251,7 @@ struct SettingsScreen: View {
                 .padding(.bottom, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(alignment: .center, spacing: 10) {
-                Text("Help make OpenUsage better by sharing anonymous usage analytics")
+                Text("Analytics Disabled in This Local Build")
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Toggle("", isOn: Binding(
@@ -223,11 +259,12 @@ struct SettingsScreen: View {
                     set: { container.telemetry.setEnabled($0) }
                 ))
                 .settingsSwitchStyle()
+                .disabled(true)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, density.controlRowPadding)
-            // Daily activity and crash reports are always on; the toggle only gates extra analytics.
-            Text("A daily anonymous active ping and crash reports are always sent. This toggle shares extra anonymous usage analytics — provider refreshes and error types. No account details, credentials, or usage values are sent.")
+            // Personal fork disables the transport, including the upstream mandatory signals.
+            Text("This personal build does not initialize analytics or crash reporting. Provider API requests still use your existing credentials locally.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 12)

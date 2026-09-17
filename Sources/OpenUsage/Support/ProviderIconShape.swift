@@ -103,6 +103,12 @@ enum ProviderMarks {
         case "ollama": return "cloud"
         case "opencode": return "chevron.left.forwardslash.chevron.right"
         case "openrouter": return "point.3.connected.trianglepath.dotted"
+        case "railway": return "train.side.front.car"
+        case "deepseek": return "fish"
+        case "kenari": return "bird"
+        case "netra": return "eye"
+        case "vercelgateway": return "triangle.fill"
+        case "vercelusage": return "triangle.fill"
         case "zai": return "z.signal"
         default: return "app.dashed"
         }

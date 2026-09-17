@@ -17,6 +17,7 @@ struct DashboardMetricCard<Rows: View>: View {
         VStack(spacing: 0) {
             rows
         }
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, density.cardGutter)
         .cardSurface()
     }

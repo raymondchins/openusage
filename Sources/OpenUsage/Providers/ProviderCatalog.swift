@@ -43,11 +43,24 @@ enum ProviderCatalog {
             CursorProvider(),
             AntigravityProvider(),
             CopilotProvider(defaults: defaults),
+            CustomGatewayProvider(.deepseek),
             DevinProvider(),
             GrokProvider(),
+            CustomGatewayProvider(.kenari),
+            CustomGatewayProvider(.netra),
+            CustomGatewayProvider(
+                .netra,
+                providerID: "netra-dev-nalar",
+                displayName: "Netra Runtime · Dev Nalar",
+                environmentNames: ["DEV_NALAR_NETRARUNTIME_API_KEY"]
+            ),
             OllamaProvider(),
             OpenCodeProvider(),
             OpenRouterProvider(),
+            OpenRouterProvider(profile: .devNalar),
+            RailwayUsageProvider(),
+            CustomGatewayProvider(.vercelGateway, defaults: defaults),
+            VercelUsageProvider(),
             ZAIProvider()
         ]
         return providers

@@ -10,6 +10,9 @@ final class AppContainer {
     let registry: WidgetRegistry
     let layout: LayoutStore
     let dataStore: WidgetDataStore
+    /// Dashboard-only separation between the owner's providers and work accounts being monitored.
+    /// This stores provider assignments only; provider runtimes remain the credential/cache authority.
+    let dashboardScopes: DashboardScopeStore
     /// Opt-in private iCloud document sync for additive machine-local daily history.
     let iCloudSync: ICloudUsageSyncStore
     /// Single source of truth for which providers the user has turned off. Both stores consult it (via
@@ -78,6 +81,9 @@ final class AppContainer {
         let registry = WidgetRegistry.from(providers)
         let apiKeyProviders = providers.compactMap { $0 as? any APIKeyManaging }
         let enablement = ProviderEnablementStore()
+        let dashboardScopes = DashboardScopeStore(
+            defaultObservedProviderIDs: ["netra-dev-nalar", "openrouter-dev-nalar", "railway"]
+        )
         let notificationSettings = NotificationSettingsStore()
         let additionalClaudeIDs = providers.map(\.provider.id).filter {
             $0 != "claude" && ProviderAccountID.family(of: $0) == "claude"
@@ -132,6 +138,7 @@ final class AppContainer {
         self.onboarding = onboarding
         self.registry = registry
         self.enablement = enablement
+        self.dashboardScopes = dashboardScopes
         self.apiKeyProviders = apiKeyProviders
         self.notificationSettings = notificationSettings
         self.layout = layout
@@ -258,6 +265,7 @@ final class AppContainer {
         layout.menuBarStyle = .text
         reseedEnabledProviders()
         dataStore.resetDisplaySettings()
+        dashboardScopes.resetToDefaults()
         notificationSettings.resetToDefaults()
         transparency.resetToDefaults()
         privacy.hideUsageWhileScreenSharing = false

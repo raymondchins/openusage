@@ -18,6 +18,22 @@ struct PopoverFooter: View {
                 HStack(alignment: .center, spacing: 8) {
                     footerIdentity
                     Spacer(minLength: 8)
+                    if screen == .dashboard {
+                        Button(action: refreshNow) {
+                            Group {
+                                if isUpdating {
+                                    MotionAwareProgressView(controlSize: .mini)
+                                } else {
+                                    Image(systemName: "arrow.clockwise")
+                                }
+                            }
+                            .frame(width: 24, height: 24)
+                        }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.circle)
+                        .accessibilityLabel("Refresh All Providers")
+                        .disabled(isUpdating)
+                    }
                     HeaderView(screen: screen)
                 }
             }

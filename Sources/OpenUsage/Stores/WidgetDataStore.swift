@@ -548,7 +548,10 @@ final class WidgetDataStore {
     /// The plan label for a provider's latest snapshot. `nil` until a snapshot exists or when the
     /// provider doesn't expose a plan. Provider section headers render this beside the provider name.
     func plan(for providerID: String) -> String? {
-        snapshots[providerID]?.plan
+        if let plan = snapshots[providerID]?.plan, !plan.isEmpty { return plan }
+        // Explicit local label supplied by the user, not inferred from coding quotas.
+        guard providerID == "antigravity" else { return nil }
+        return defaults.string(forKey: "openusage.antigravityPlanLabel")
     }
 
     /// How long a displayed snapshot may age before the header calls it out. A healthy provider's

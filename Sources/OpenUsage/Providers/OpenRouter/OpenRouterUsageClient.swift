@@ -3,6 +3,11 @@ import Foundation
 struct OpenRouterUsageClient: Sendable {
     static let creditsURL = "https://openrouter.ai/api/v1/credits"
     static let keyURL = "https://openrouter.ai/api/v1/key"
+    static let activityURL = "https://openrouter.ai/api/v1/activity"
+
+    func fetchActivity(apiKey: String) async throws -> HTTPResponse {
+        try await get(Self.activityURL, apiKey: apiKey)
+    }
 
     var http: any HTTPClient
 

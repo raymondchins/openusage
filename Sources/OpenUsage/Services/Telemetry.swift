@@ -16,10 +16,8 @@ enum TelemetryConfig {
     private static let bakedToken = "phc_vGEqXEpQNwViyKnMNWvmKWpv8XxMT3yaeYi6gfidr4nf"
 
     static var token: String {
-        let env = ProcessInfo.processInfo.environment["OPENUSAGE_POSTHOG_TOKEN"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        if let env, !env.isEmpty { return env }
-        return bakedToken
+        // Personal fork: never initialize analytics or crash-report transport.
+        placeholderToken
     }
 
     /// US cloud. Switch to "https://eu.i.posthog.com" only with an EU-region project token.

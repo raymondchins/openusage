@@ -214,6 +214,7 @@ final class LocalLimitsAPITests: XCTestCase {
             "ollama": ["session", "weekly"],
             "opencode": ["session", "weekly", "monthly"],
             "openrouter": ["credits", "balance", "keyLimit"],
+            "openrouter-dev-nalar": ["credits", "balance", "keyLimit"],
             "zai": ["session", "weekly", "webSearches"]
         ]
 

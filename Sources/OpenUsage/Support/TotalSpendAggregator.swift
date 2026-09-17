@@ -1,11 +1,14 @@
 import Foundation
 
-/// The spend period the Total Spend card can show — matching the three per-provider spend tiles
-/// `SpendTileMapper` emits, whose line labels double as the lookup keys here.
+/// The spend period the Total Spend card can show. Fixed report periods reuse the per-provider
+/// spend lines; calendar periods aggregate the daily history retained on each snapshot.
 enum TotalSpendPeriod: String, CaseIterable, Identifiable, Sendable {
     case today = "Today"
     case yesterday = "Yesterday"
+    case last7 = "Last 7 Days"
     case last30 = "Last 30 Days"
+    case monthToDate = "Month to Date"
+    case custom = "Custom Range"
 
     var id: String { rawValue }
 
@@ -19,7 +22,10 @@ enum TotalSpendPeriod: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .today: "Today"
         case .yesterday: "Yesterday"
+        case .last7: "7 Days"
         case .last30: "30 Days"
+        case .monthToDate: "MTD"
+        case .custom: "Custom"
         }
     }
 }
@@ -166,11 +172,20 @@ enum TotalSpendAggregator {
     static func total(
         for period: TotalSpendPeriod,
         providers: [Provider],
-        snapshots: [String: ProviderSnapshot]
+        snapshots: [String: ProviderSnapshot],
+        now: Date = Date(),
+        customRange: ClosedRange<Date>? = nil
     ) -> TotalSpend {
         let slices = providers.compactMap { provider -> TotalSpendSlice? in
+            if let keys = dayKeys(for: period, providerID: provider.id, now: now, customRange: customRange) {
+                guard let history = snapshots[provider.id]?.usageHistory else { return nil }
+                return historySlice(provider: provider, history: history, dayKeys: keys)
+            }
+            let isOpenRouter = provider.id == "openrouter" || provider.id.hasPrefix("openrouter-")
             guard let snapshot = snapshots[provider.id],
-                  let line = snapshot.line(label: period.lineLabel),
+                  let line = snapshot.line(label: isOpenRouter && period == .last30
+                    ? "30 Completed Days (UTC)" : isOpenRouter && period == .yesterday
+                    ? "Yesterday (UTC)" : period.lineLabel),
                   case .values(_, let values, _, _, _, _) = line else { return nil }
 
             let dollars = values.filter { $0.kind == .dollars }
@@ -188,5 +203,127 @@ enum TotalSpendAggregator {
             )
         }
         return TotalSpend(period: period, slices: slices)
+    }
+
+    /// Returns `nil` for periods backed by a provider's pre-aggregated metric line. An empty set is
+    /// intentional for an invalid/missing custom range and therefore produces an empty total.
+    private static func dayKeys(
+        for period: TotalSpendPeriod,
+        providerID: String,
+        now: Date,
+        customRange: ClosedRange<Date>?
+    ) -> Set<String>? {
+        let usesHistory = providerID == "railway"
+            ? period != .monthToDate
+            : period == .last7 || period == .monthToDate || period == .custom
+        guard usesHistory else { return nil }
+
+        var calendar = Calendar.current
+        if APIUsageScope.contains(providerID) { calendar.timeZone = TimeZone(secondsFromGMT: 0)! }
+        let today = calendar.startOfDay(for: now)
+
+        switch period {
+        case .today:
+            return [DailyUsageAccumulator.dayKey(from: today, calendar: calendar)]
+        case .yesterday:
+            guard let yesterday = calendar.date(byAdding: .day, value: -1, to: today) else { return [] }
+            return [DailyUsageAccumulator.dayKey(from: yesterday, calendar: calendar)]
+        case .last7:
+            return Set((0..<7).compactMap { offset in
+                calendar.date(byAdding: .day, value: -offset, to: today)
+                    .map { DailyUsageAccumulator.dayKey(from: $0, calendar: calendar) }
+            })
+        case .last30:
+            return Set((0..<30).compactMap { offset in
+                calendar.date(byAdding: .day, value: -offset, to: today)
+                    .map { DailyUsageAccumulator.dayKey(from: $0, calendar: calendar) }
+            })
+        case .monthToDate:
+            guard let monthStart = calendar.date(from: calendar.dateComponents([.year, .month], from: today)) else {
+                return []
+            }
+            return inclusiveDayKeys(from: monthStart, through: today, calendar: calendar)
+        case .custom:
+            guard let customRange else { return [] }
+            // A picked date means the same visible yyyy-MM-dd for every provider. Rebuild those date
+            // components in the provider's calendar so a positive UTC offset cannot shift API days.
+            let displayCalendar = Calendar.current
+            let lowerComponents = displayCalendar.dateComponents([.year, .month, .day], from: customRange.lowerBound)
+            let upperComponents = displayCalendar.dateComponents([.year, .month, .day], from: customRange.upperBound)
+            guard let lower = calendar.date(from: lowerComponents),
+                  let upper = calendar.date(from: upperComponents), lower <= upper else { return [] }
+            return inclusiveDayKeys(from: lower, through: upper, calendar: calendar)
+        }
+    }
+
+    private static func inclusiveDayKeys(from start: Date, through end: Date, calendar: Calendar) -> Set<String> {
+        var keys = Set<String>()
+        var day = calendar.startOfDay(for: start)
+        let last = calendar.startOfDay(for: end)
+        while day <= last {
+            keys.insert(DailyUsageAccumulator.dayKey(from: day, calendar: calendar))
+            guard let next = calendar.date(byAdding: .day, value: 1, to: day), next > day else { break }
+            day = next
+        }
+        return keys
+    }
+
+    private static func historySlice(
+        provider: Provider,
+        history: ProviderUsageHistory,
+        dayKeys: Set<String>
+    ) -> TotalSpendSlice? {
+        let days = history.series.daily.filter { dayKeys.contains($0.date) }
+        // Same inclusion rule as the line-backed periods: tokens without priced dollars still count
+        // toward Tokens mode (Cost mode drops a zero-dollar slice in `projection(for:)`).
+        let cost = days.compactMap(\.costUSD).reduce(0, +)
+        let tokens = days.reduce(0) { $0 + $1.totalTokens }
+        guard cost > 0 || tokens > 0 else { return nil }
+        return TotalSpendSlice(
+            provider: provider,
+            amountUSD: max(0, cost),
+            tokenCount: Double(max(0, tokens)),
+            estimated: provider.id == "railway" || !APIUsageScope.contains(provider.id)
+        )
+    }
+
+    // MARK: - Period coverage
+
+    /// First local day still inside every provider's retained daily history (today plus the previous
+    /// `UsageHistoryWindow.previousDays`). Custom ranges starting earlier can only be partial.
+    static func retainedHistoryStart(now: Date = Date(), calendar: Calendar = .current) -> Date {
+        let today = calendar.startOfDay(for: now)
+        return calendar.date(byAdding: .day, value: -UsageHistoryWindow.previousDays, to: today) ?? today
+    }
+
+    /// Whether a custom range reaches back before the retained history window, so its total is
+    /// missing the earliest days rather than being complete.
+    static func customRangeIsPartial(_ range: ClosedRange<Date>?, now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        guard let range else { return false }
+        return calendar.startOfDay(for: range.lowerBound) < retainedHistoryStart(now: now, calendar: calendar)
+    }
+
+    /// Whether `providerID`'s source for `period` stops at yesterday, so a period that nominally
+    /// includes today silently omits it. OpenRouter's account activity feed and Vercel's paid report
+    /// only cover completed UTC days; their Today (key-scoped) line is a separate source.
+    static func excludesToday(
+        providerID: String,
+        period: TotalSpendPeriod,
+        now: Date = Date(),
+        customRange: ClosedRange<Date>? = nil
+    ) -> Bool {
+        let isOpenRouter = providerID == "openrouter" || providerID.hasPrefix("openrouter-")
+        switch period {
+        case .today, .yesterday:
+            return false
+        case .last30:
+            return isOpenRouter || providerID == "vercelgateway"
+        case .last7, .monthToDate:
+            return isOpenRouter
+        case .custom:
+            guard isOpenRouter, let customRange else { return false }
+            let calendar = Calendar.current
+            return calendar.startOfDay(for: customRange.upperBound) >= calendar.startOfDay(for: now)
+        }
     }
 }

@@ -32,31 +32,67 @@ enum OpenRouterAuthError: Error, LocalizedError, Equatable {
     }
 }
 
-/// Reads an OpenRouter API key the user has already placed on the machine. Unlike the CLI-backed
-/// providers, OpenRouter has no companion app that stashes a credential in a known spot, so the key
-/// comes from an environment variable or a small config file. A GUI app launched from Finder/Dock
-/// doesn't inherit the interactive shell environment, so `ProcessEnvironmentReader` captures the
-/// login shell's environment at launch (see `LoginShellEnvironment`) — meaning an env var exported in
-/// a shell profile is honored even in a packaged build; the config file remains the explicit path.
+enum OpenRouterCredentialProfile: Sendable {
+    case personal
+    case devNalar
+
+    var apiKeyConfigPaths: [String] {
+        switch self {
+        case .personal: ["~/.config/openusage/openrouter-personal.json"]
+        case .devNalar: ["~/.config/openusage/openrouter.json"]
+        }
+    }
+
+    var apiKeyEnvironmentNames: [String] {
+        switch self {
+        case .personal: ["OPENROUTER_API_KEY", "OPENROUTER_KEY"]
+        // Never fall back to the personal environment key for the observed work account.
+        case .devNalar: []
+        }
+    }
+
+    var managementKeyConfigPaths: [String] {
+        switch self {
+        case .personal: ["~/.config/openusage/openrouter-personal-management.json"]
+        case .devNalar: ["~/.config/openusage/openrouter-management.json"]
+        }
+    }
+
+    var managementKeyEnvironmentNames: [String] {
+        switch self {
+        case .personal: ["OPENROUTER_MANAGEMENT_KEY"]
+        // The work account's privileged credential must stay in its explicit private config file.
+        case .devNalar: []
+        }
+    }
+}
+
+/// Reads one OpenRouter account's credentials from sources that cannot overlap another account.
+/// Personal defaults to the shared/login-shell environment; Dev Nalar defaults to the existing
+/// `~/.config/openusage/openrouter*.json` files. Each profile also has a separate optional in-app
+/// override path, so saving a key can never replace or shadow the other account.
 struct OpenRouterAuthStore: Sendable {
-    /// Config files checked in order; first readable key wins. JSON (`apiKey` / `api_key` / `key`) or a
-    /// plain-text file containing only the key.
-    static let configPaths = [
-        "~/.config/openusage/openrouter.json",
-        "~/.config/openrouter/key.json"
-    ]
-    /// Environment variables checked in order. `OPENROUTER_API_KEY` is the de-facto standard.
-    static let environmentNames = ["OPENROUTER_API_KEY", "OPENROUTER_KEY"]
+    static let personalConfigPaths = OpenRouterCredentialProfile.personal.apiKeyConfigPaths
+    static let devNalarConfigPaths = OpenRouterCredentialProfile.devNalar.apiKeyConfigPaths
+    static let personalManagementConfigPaths = OpenRouterCredentialProfile.personal.managementKeyConfigPaths
+    static let devNalarManagementConfigPaths = OpenRouterCredentialProfile.devNalar.managementKeyConfigPaths
 
     private let store: UserAPIKeyStore
+    private let managementStore: UserAPIKeyStore
 
     init(
+        profile: OpenRouterCredentialProfile = .personal,
         files: TextFileAccessing = LocalTextFileAccessor(),
         environment: EnvironmentReading = ProcessEnvironmentReader()
     ) {
+        managementStore = UserAPIKeyStore(
+            configPaths: profile.managementKeyConfigPaths,
+            environmentNames: profile.managementKeyEnvironmentNames, files: files,
+            environment: environment, makeError: { OpenRouterAuthError($0) }
+        )
         store = UserAPIKeyStore(
-            configPaths: Self.configPaths,
-            environmentNames: Self.environmentNames,
+            configPaths: profile.apiKeyConfigPaths,
+            environmentNames: profile.apiKeyEnvironmentNames,
             files: files,
             environment: environment,
             makeError: { OpenRouterAuthError($0) }
@@ -64,6 +100,12 @@ struct OpenRouterAuthStore: Sendable {
     }
 
     func loadAPIKey() -> OpenRouterAuth? { store.loadKey().map(OpenRouterAuth.init(apiKey:)) }
+    func loadManagementKey() -> String? {
+        managementStore.loadKey()
+    }
+    func managementKeyStatus() -> APIKeyStatus { managementStore.keyStatus() }
+    func saveManagementKey(_ key: String) throws { try managementStore.saveKey(key) }
+    func deleteManagementKey() throws { try managementStore.deleteKey() }
     func currentAPIKey() -> String? { store.loadKey() }
     func keyStatus() -> APIKeyStatus { store.keyStatus() }
     func saveAPIKey(_ key: String) throws { try store.saveKey(key) }

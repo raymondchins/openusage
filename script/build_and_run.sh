@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Builds OpenUsage, stages a signed .app bundle under dist/, and launches it in place — no install
 # to /Applications. The dev build:
-#   - is signed with a stable Apple Development identity, so keychain/permission grants stick across
+#   - is signed with an Apple Development identity, so keychain grants stick across
 #     rebuilds (macOS keys those to the signing identity + bundle id, not the install location);
 #   - uses its own bundle id (com.robinebers.openusage.dev), so it never touches the real installed
 #     app's settings or keychain. To run against the real app's data instead, set BUNDLE_ID to
@@ -18,11 +18,15 @@ set -euo pipefail
 #                         otherwise the newest matching installed profile is selected automatically
 
 MODE="${1:-run}"
-CONFIG="${CONFIG:-release}"
+# SwiftUI macros require the full Xcode toolchain rather than CommandLineTools.
+if [ -z "${DEVELOPER_DIR:-}" ] && [ -d /Applications/Xcode-beta.app/Contents/Developer ]; then
+  export DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer
+fi
+CONFIG="${CONFIG:-debug}"
 
 TARGET_NAME="OpenUsage"                 # SwiftPM target / binary name
 APP_DISPLAY="OpenUsage"                 # user-facing app name
-BUNDLE_ID="${BUNDLE_ID:-com.robinebers.openusage.dev}"
+BUNDLE_ID="${BUNDLE_ID:-com.raymondchins.openusage.dev}"
 ICLOUD_CONTAINER_ID="iCloud.com.robinebers.openusage.dev"
 MIN_SYSTEM_VERSION="15.0"
 APP_VERSION="0.7.0"
@@ -42,11 +46,38 @@ RESOURCE_BUNDLE_NAME="${TARGET_NAME}_${TARGET_NAME}.bundle"
 ENTITLEMENTS="$ROOT_DIR/script/OpenUsage.dev.entitlements.plist"
 SIGN_ENTITLEMENTS="$ROOT_DIR/script/OpenUsage.local.entitlements.plist"
 
-pkill -x "$TARGET_NAME" >/dev/null 2>&1 || true
+# Resolve before stopping the running app. Never silently return to per-build ad-hoc identity.
+CODESIGN_IDENTITY="${CODESIGN_IDENTITY:-}"
+if [ "${ALLOW_LOCAL_SIGNING:-0}" = "1" ] && [ -z "$CODESIGN_IDENTITY" ]; then
+  CODESIGN_IDENTITY=$(/usr/bin/security find-identity -p codesigning 2>/dev/null \
+    | /usr/bin/awk '/"OpenUsage Local Development"/ { print $2; exit }')
+fi
+if [ -z "$CODESIGN_IDENTITY" ]; then
+  CODESIGN_IDENTITY=$(/usr/bin/security find-identity -p codesigning -v 2>/dev/null \
+    | /usr/bin/awk -F\" '/Apple Development:/ { print $2; exit }')
+fi
+if [ -z "$CODESIGN_IDENTITY" ] || [ "$CODESIGN_IDENTITY" = "-" ]; then
+  echo "ERROR: Apple Development signing is required. Self-signed/ad-hoc builds cause per-build Keychain XARA prompts." >&2
+  exit 1
+fi
+SIGN_FLAGS=(--options runtime)
+if [ "$CODESIGN_IDENTITY" = "OpenUsage Local Development" ] || [ "$CODESIGN_IDENTITY" = "D8B071FF010F3B02E280B4548D2E670881E12E03" ]; then
+  if [ "${ALLOW_LOCAL_SIGNING:-0}" != "1" ]; then
+    echo "ERROR: Local signing requires explicit ALLOW_LOCAL_SIGNING=1; Keychain may prompt again." >&2
+    exit 1
+  fi
+  SIGN_FLAGS=()
+  echo "WARNING: Explicit local dev build; Keychain approval may be needed after rebuild." >&2
+fi
+
+# Stop the exact dev bundle before rerunning; never kill unrelated installed copies.
+while IFS= read -r dev_pid; do
+  kill -TERM "$dev_pid"
+done < <(pgrep -f "^$APP_BINARY$" || true)
 
 echo "==> swift build ($CONFIG)"
-swift build -c "$CONFIG"
-BUILD_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
+swift build -c "$CONFIG" --build-system native
+BUILD_DIR="$(swift build -c "$CONFIG" --build-system native --show-bin-path)"
 BUILD_BINARY="$BUILD_DIR/$TARGET_NAME"
 BUILD_CLI_BINARY="$BUILD_DIR/openusage-cli"
 
@@ -183,31 +214,19 @@ else
   echo "WARNING: no matching installed iCloud provisioning profile was found; iCloud Sync will be unavailable in this build." >&2
 fi
 
-# Pick a stable Apple Development identity so ad-hoc cdhash churn doesn't re-trigger
-# permission prompts on every rebuild. Fall back to ad-hoc only if none is found.
-CODESIGN_IDENTITY="${CODESIGN_IDENTITY:-}"
-if [ -z "$CODESIGN_IDENTITY" ]; then
-  CODESIGN_IDENTITY=$(/usr/bin/security find-identity -p codesigning -v 2>/dev/null \
-    | /usr/bin/awk -F\" '/Apple Development:/ { print $2; exit }')
-fi
-
 # Embed + sign Sparkle.framework before sealing the app. The executable links Sparkle, so without the
 # embedded framework the build would fail to launch — even though the updater stays dormant here (no
 # SUFeedURL in the Info.plist above; see UpdaterController).
-"$ROOT_DIR/script/embed_sparkle.sh" "$APP_BUNDLE" "$APP_BINARY" "$CODESIGN_IDENTITY" "--options runtime"
+"$ROOT_DIR/script/embed_sparkle.sh" "$APP_BUNDLE" "$APP_BINARY" "$CODESIGN_IDENTITY" "${SIGN_FLAGS[*]:-}"
 
 if [ -n "$CODESIGN_IDENTITY" ]; then
-  /usr/bin/codesign --force --options runtime --sign "$CODESIGN_IDENTITY" "$CLI_BINARY" >/dev/null
+  /usr/bin/codesign --force ${SIGN_FLAGS[@]+"${SIGN_FLAGS[@]}"} --sign "$CODESIGN_IDENTITY" "$CLI_BINARY" >/dev/null
   # Not --deep: the Sparkle framework is already signed above and must keep that signature.
-  /usr/bin/codesign --force --options runtime \
+  /usr/bin/codesign --force ${SIGN_FLAGS[@]+"${SIGN_FLAGS[@]}"} \
     --sign "$CODESIGN_IDENTITY" \
     --entitlements "$SIGN_ENTITLEMENTS" \
     "$APP_BUNDLE" >/dev/null
   echo "==> signed with: $CODESIGN_IDENTITY"
-else
-  /usr/bin/codesign --force --sign - "$CLI_BINARY" >/dev/null
-  /usr/bin/codesign --force --sign - --entitlements "$SIGN_ENTITLEMENTS" "$APP_BUNDLE" >/dev/null
-  echo "WARNING: no Apple Development identity found; ad-hoc signed." >&2
 fi
 
 launch_app() {

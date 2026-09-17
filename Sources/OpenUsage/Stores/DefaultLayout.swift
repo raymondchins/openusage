@@ -7,6 +7,28 @@ import Foundation
 /// here: an empty saved order reconciles to plain registry order in `LayoutStore`.
 enum DefaultLayout {
     static let metricIDs: [String] = [
+        "vercelgateway.credits",
+        "vercelusage.includedCredit", "vercelusage.usage", "vercelusage.onDemand",
+        "vercelusage.buildCPU", "vercelusage.speedInsights", "vercelusage.fastOriginTransfer",
+        "vercelusage.observability", "vercelusage.webAnalytics", "vercelusage.fluidCPU",
+        "vercelusage.isrReads", "vercelusage.imageOptimization", "vercelusage.fluidMemory",
+        "vercelusage.functionInvocations",
+        "railway.includedCredit", "railway.currentUsage", "railway.agent", "railway.cpu",
+        "railway.memory", "railway.egress", "railway.volume", "railway.ingress", "railway.backup",
+        "netra-dev-nalar.today", "netra-dev-nalar.yesterday", "netra-dev-nalar.last30",
+        "netra-dev-nalar.trend", "netra-dev-nalar.requests", "netra-dev-nalar.input",
+        "netra-dev-nalar.output", "netra-dev-nalar.cached",
+        "netra.yesterday", "netra.last30", "netra.trend", "netra.requests", "netra.input", "netra.output", "netra.cached",
+        "vercelgateway.last30", "vercelgateway.requests", "vercelgateway.input", "vercelgateway.output",
+        "vercelgateway.cached", "vercelgateway.cachewrite", "vercelgateway.period", "vercelgateway.reportStatus",
+        "openrouter-dev-nalar.credits", "openrouter-dev-nalar.balance",
+        "openrouter-dev-nalar.today", "openrouter-dev-nalar.week", "openrouter-dev-nalar.month",
+        "openrouter-dev-nalar.yesterday", "openrouter-dev-nalar.last30",
+        "openrouter-dev-nalar.historyStatus", "openrouter-dev-nalar.keyLimit",
+        "openrouter.yesterday", "openrouter.last30", "openrouter.historyStatus",
+        "deepseek.balance", "deepseek.toppedUp", "deepseek.granted",
+        "kenari.balance", "kenari.weekly", "kenari.monthly", "netra.today",
+        "vercelgateway.balance", "vercelgateway.used",
         "antigravity.geminiPro", "antigravity.geminiWeekly", "antigravity.claude", "antigravity.claudeWeekly",
         "antigravity.trend", "antigravity.today", "antigravity.yesterday", "antigravity.last30",
 
@@ -78,6 +100,20 @@ enum DefaultLayout {
     /// Filtered to the active registry by `LayoutStore`, and only seeded on a genuinely fresh launch
     /// (existing layouts keep everything always-shown unless they reset customization).
     static let expandedMetricIDs: [String] = [
+        "netra.yesterday", "netra.requests", "netra.input", "netra.output", "netra.cached",
+        "deepseek.toppedUp", "deepseek.granted",
+        "vercelusage.onDemand", "vercelusage.buildCPU", "vercelusage.speedInsights",
+        "vercelusage.fastOriginTransfer", "vercelusage.observability", "vercelusage.webAnalytics",
+        "vercelusage.fluidCPU", "vercelusage.isrReads", "vercelusage.imageOptimization",
+        "vercelusage.fluidMemory", "vercelusage.functionInvocations",
+        "railway.agent", "railway.cpu", "railway.memory", "railway.egress", "railway.volume",
+        "railway.ingress", "railway.backup",
+        "netra-dev-nalar.yesterday", "netra-dev-nalar.last30", "netra-dev-nalar.trend",
+        "netra-dev-nalar.requests", "netra-dev-nalar.input", "netra-dev-nalar.output",
+        "netra-dev-nalar.cached",
+        "vercelgateway.input", "vercelgateway.output", "vercelgateway.cached", "vercelgateway.cachewrite",
+        "vercelgateway.period", "openrouter.yesterday", "openrouter-dev-nalar.yesterday",
+        "vercelgateway.balance",
         // Antigravity: the Gemini pool pair and usage trend stay above the fold; the non-Gemini
         // pool pair and spend-history rows sit below the caret, matching the other local scanners.
         "antigravity.claude", "antigravity.claudeWeekly",
@@ -107,6 +143,8 @@ enum DefaultLayout {
         // OpenRouter: Credits meter + Balance stay above the fold; period spend and the per-key cap
         // sit below the caret.
         "openrouter.today", "openrouter.week", "openrouter.month", "openrouter.keyLimit",
+        "openrouter-dev-nalar.today", "openrouter-dev-nalar.week", "openrouter-dev-nalar.month",
+        "openrouter-dev-nalar.keyLimit",
         // Z.ai: Session meter stays above the fold; Web Searches (monthly count) sits below the caret.
         "zai.webSearches"
     ]

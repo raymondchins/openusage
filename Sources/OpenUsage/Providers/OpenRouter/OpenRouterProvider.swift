@@ -1,49 +1,90 @@
 import Foundation
 
+enum OpenRouterProfile: Sendable {
+    case personal
+    case devNalar
+
+    var providerID: String {
+        switch self {
+        case .personal: "openrouter"
+        case .devNalar: "openrouter-dev-nalar"
+        }
+    }
+
+    var displayName: String {
+        switch self {
+        case .personal: "OpenRouter"
+        case .devNalar: "OpenRouter · Dev Nalar"
+        }
+    }
+
+    var credentialProfile: OpenRouterCredentialProfile {
+        switch self {
+        case .personal: .personal
+        case .devNalar: .devNalar
+        }
+    }
+}
+
 @MainActor
 final class OpenRouterProvider: ProviderRuntime {
-    let provider = Provider(
-        id: "openrouter",
-        displayName: "OpenRouter",
-        icon: .providerMark("openrouter"),
-        links: [
-            ProviderLink(label: "Activity", url: "https://openrouter.ai/activity"),
-            ProviderLink(label: "Credits", url: "https://openrouter.ai/settings/credits")
-        ]
-    )
+    let provider: Provider
 
     let authStore: OpenRouterAuthStore
     let usageClient: OpenRouterUsageClient
     let now: @Sendable () -> Date
 
     init(
-        authStore: OpenRouterAuthStore = OpenRouterAuthStore(),
+        profile: OpenRouterProfile = .personal,
+        authStore: OpenRouterAuthStore? = nil,
         usageClient: OpenRouterUsageClient = OpenRouterUsageClient(),
         now: @escaping @Sendable () -> Date = Date.init
     ) {
-        self.authStore = authStore
+        self.provider = Provider(
+            id: profile.providerID,
+            displayName: profile.displayName,
+            icon: .providerMark("openrouter"),
+            links: [
+                ProviderLink(label: "Activity", url: "https://openrouter.ai/activity"),
+                ProviderLink(label: "Credits", url: "https://openrouter.ai/settings/credits")
+            ]
+        )
+        self.authStore = authStore ?? OpenRouterAuthStore(profile: profile.credentialProfile)
         self.usageClient = usageClient
         self.now = now
     }
 
     var widgetDescriptors: [WidgetDescriptor] {
-        [
-            .boundedDollars(id: "openrouter.credits", provider: provider, title: "Credits",
+        let id = provider.id
+        let descriptors: [WidgetDescriptor] = [
+            .boundedDollars(id: "\(id).credits", provider: provider, title: "Credits",
                             metricLabel: "Credits", limit: 100, limitNoun: "purchased")
                 .exportingLimit("credits", unit: "usd"),
-            .dollarBalance(id: "openrouter.balance", provider: provider, title: "Balance",
+            .dollarBalance(id: "\(id).balance", provider: provider, title: "Balance",
                            metricLabel: "Balance", valueWord: "left")
                 .exportingLimit("balance", kind: .balance, unit: "usd", source: .value(kind: .dollars)),
-            .values(id: "openrouter.today", provider: provider, title: "Today",
+            .values(id: "\(id).today", provider: provider, title: "Today",
                     metricLabel: "Today", selection: .kind(.dollars), isUsagePeriod: true),
-            .values(id: "openrouter.week", provider: provider, title: "This Week",
+            .values(id: "\(id).week", provider: provider, title: "This Week",
                     metricLabel: "This Week", selection: .kind(.dollars), isUsagePeriod: true),
-            .values(id: "openrouter.month", provider: provider, title: "This Month",
+            .values(id: "\(id).month", provider: provider, title: "This Month",
                     metricLabel: "This Month", selection: .kind(.dollars), isUsagePeriod: true),
-            .boundedDollars(id: "openrouter.keyLimit", provider: provider, title: "Key Limit",
+            .values(id: "\(id).yesterday", provider: provider, title: "Yesterday (UTC)",
+                    metricLabel: "Yesterday (UTC)", selection: .all, isUsagePeriod: true),
+            .values(id: "\(id).last30", provider: provider, title: "30 Completed Days (UTC)",
+                    metricLabel: "30 Completed Days (UTC)", selection: .all, isUsagePeriod: true),
+            .badge(id: "\(id).historyStatus", provider: provider, title: "Activity Access",
+                   metricLabel: "Activity Access"),
+            .boundedDollars(id: "\(id).keyLimit", provider: provider, title: "Key Limit",
                             metricLabel: "Key Limit", limit: 100, valueWord: "spent")
                 .exportingLimit("keyLimit", unit: "usd")
         ]
+        return descriptors.map { descriptor in
+            guard ["\(id).yesterday", "\(id).last30"].contains(descriptor.id) else { return descriptor }
+            return WidgetDescriptor(id: descriptor.id, providerID: descriptor.providerID,
+                metricLabel: descriptor.metricLabel, sample: descriptor.sample, pinnable: descriptor.pinnable,
+                isSpendTile: true, limitResources: descriptor.limitResources, historyResource: descriptor.historyResource)
+        }
     }
 
     func hasLocalCredentials() async -> Bool {
@@ -64,6 +105,7 @@ final class OpenRouterProvider: ProviderRuntime {
 
         var lines: [MetricLine] = []
         var plan: String?
+        var usageHistory: ProviderUsageHistory?
         if case .success(let data) = credits {
             lines += OpenRouterUsageMapper.creditsLines(from: data)
         }
@@ -74,7 +116,40 @@ final class OpenRouterProvider: ProviderRuntime {
         }
 
         if !lines.isEmpty {
-            return ProviderSnapshot.make(provider: provider, plan: plan, lines: lines, refreshedAt: now())
+            let managementKey = await loadOffMainActor { [authStore] in authStore.loadManagementKey() }
+            let primaryIsManagement: Bool
+            if case .success(let data) = key {
+                primaryIsManagement = data["is_management_key"] as? Bool == true
+            } else {
+                primaryIsManagement = false
+            }
+            if let activityKey = managementKey ?? (primaryIsManagement ? auth.apiKey : nil) {
+                do {
+                    let response = try await usageClient.fetchActivity(apiKey: activityKey)
+                    guard (200..<300).contains(response.statusCode) else { throw OpenRouterUsageError.requestFailed(response.statusCode) }
+                    let refreshedAt = now()
+                    let activity = try OpenRouterActivityMapper.map(from: response.body, now: refreshedAt)
+                    lines += activity.lines
+                    var todayUSD: Double?
+                    if case .success(let data) = key { todayUSD = ProviderParse.number(data["usage_daily"]) }
+                    usageHistory = OpenRouterActivityMapper.addingToday(
+                        activity.usageHistory, todayUSD: todayUSD, now: refreshedAt
+                    )
+                } catch {
+                    AppLog.error(.auth, "OpenRouter activity history unavailable; balance/key metrics retained")
+                    lines.append(.badge(label: "Activity Access", text: "History Unavailable", subtitle: error.localizedDescription))
+                }
+            } else {
+                lines.append(.badge(label: "Activity Access", text: "Management Key Required",
+                    subtitle: "Yesterday, 30-day history, models, tokens and requests need OPENROUTER_MANAGEMENT_KEY. Today/week/month show this API key only."))
+            }
+            return ProviderSnapshot.make(
+                provider: provider,
+                plan: plan,
+                lines: lines,
+                refreshedAt: now(),
+                usageHistory: usageHistory
+            )
         }
 
         // Nothing usable came back. Only call the key invalid when BOTH endpoints rejected it

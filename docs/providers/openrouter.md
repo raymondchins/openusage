@@ -1,6 +1,7 @@
 # OpenRouter
 
-Tracks your [OpenRouter](https://openrouter.ai) credit balance and spend from your account API key.
+Tracks [OpenRouter](https://openrouter.ai) credit balance and spend for two isolated accounts:
+`OpenRouter` is personal (`Mine`), while `OpenRouter · Dev Nalar` is the work account (`Observed`).
 
 ## What it tracks
 
@@ -12,34 +13,36 @@ Tracks your [OpenRouter](https://openrouter.ai) credit balance and spend from yo
 | This Week | Spend so far this week |
 | This Month | Spend so far this month |
 | Key Limit | Spend in the current limit window against this key's cap — shown only when the key has one configured |
+| Yesterday (UTC) / 30 Completed Days (UTC) | Account-wide billed spend, tokens and requests — needs a Management Key (see [OpenRouter History](../openrouter-history.md)) |
+
+Today, This Week and This Month use UTC days and cover only the configured API key. Without a Management Key, OpenRouter has no daily history, so it is left out of the dashboard's Month to Date, Last 7 Days and custom-range totals.
 
 OpenUsage shows the reported tier (such as "Pay as you go" or "Free tier") beside the provider name.
 
 ## Where credentials come from
 
 Unlike the other providers, OpenRouter has no companion app or CLI that leaves a credential on your
-machine, so you supply an API key. Create one at [openrouter.ai/keys](https://openrouter.ai/keys),
-then add it in **Settings → API Keys** (recommended): expand OpenRouter, paste the key, and Save.
-The key is stored at `~/.config/openusage/openrouter.json` and picked up on the next refresh.
+machine, so you supply an API key. Create one at [openrouter.ai/keys](https://openrouter.ai/keys).
+The personal card reads `OPENROUTER_API_KEY` from the process/login-shell environment (including the
+shared credential loader). The Dev Nalar card reads `~/.config/openusage/openrouter.json`; it never
+falls back to the personal environment key.
 
-You can also provide the key directly (checked in this order, first match wins):
+Each card can also save a private override from its Customize → API Key section:
 
-1. **Config file:** `~/.config/openusage/openrouter.json` — the file the Settings card writes:
+1. **Personal:** `~/.config/openusage/openrouter-personal.json`; otherwise the app uses
+   `OPENROUTER_API_KEY` (then `OPENROUTER_KEY`) from the login-shell environment.
+2. **Dev Nalar:** `~/.config/openusage/openrouter.json` only.
 
-   ```json
-   { "apiKey": "sk-or-v1-..." }
-   ```
+Config files accept JSON:
 
-   A plain-text file containing just the key, or `~/.config/openrouter/key.json`, also work.
+```json
+{ "apiKey": "sk-or-v1-..." }
+```
 
-2. **Environment variable:** set `OPENROUTER_API_KEY` in your shell profile (e.g. `~/.zshrc` or
-   `~/.zprofile`). On launch the app reads your login shell's environment, so a key exported there is
-   picked up even when the app is started from Finder or the Dock — not just when run from a terminal.
-   When a key is found here, the API Keys card shows it as read-only ("From environment") with a
-   checkbox to override it with a saved key.
-
-A key saved through the app overrides an environment key (the config file is checked first); removing
-the saved key falls back to the environment key, or to none.
+A plain-text file containing just the key also works. On launch the app reads the login shell's
+environment, so the personal key is available when the app starts from Finder or the Dock. Removing
+a personal saved override falls back to the environment key; the Dev Nalar card has no environment
+fallback by design.
 
 ## Troubleshooting
 

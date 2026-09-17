@@ -3,13 +3,12 @@ import XCTest
 
 final class OpenRouterAuthStoreTests: XCTestCase {
     func testLoadsConfigFormatsBeforeEnvironmentAndSkipsBlankValues() {
-        let primary = OpenRouterAuthStore.configPaths[0]
-        let alternate = OpenRouterAuthStore.configPaths[1]
+        let primary = OpenRouterAuthStore.personalConfigPaths[0]
         let cases: [(name: String, files: [String: String], environment: [String: String], expected: String)] = [
             ("saved override", [primary: #"{"apiKey":"sk-or-file"}"#], ["OPENROUTER_API_KEY": "sk-or-env"], "sk-or-file"),
             ("environment fallback", [:], ["OPENROUTER_API_KEY": "sk-or-env"], "sk-or-env"),
             ("legacy JSON key", [primary: #"{"api_key":"sk-or-json"}"#], [:], "sk-or-json"),
-            ("trimmed plain text", [alternate: "  sk-or-plain\n"], [:], "sk-or-plain"),
+            ("trimmed plain text", [primary: "  sk-or-plain\n"], [:], "sk-or-plain"),
             ("blank config", [primary: "   "], ["OPENROUTER_API_KEY": "sk-or-env"], "sk-or-env")
         ]
 
@@ -24,6 +23,39 @@ final class OpenRouterAuthStoreTests: XCTestCase {
         XCTAssertNil(store.loadAPIKey())
     }
 
+    func testProfilesKeepPersonalEnvironmentSeparateFromDevNalarFiles() {
+        let files = FakeFiles([
+            OpenRouterAuthStore.devNalarConfigPaths[0]: #"{"apiKey":"sk-or-dev"}"#,
+            OpenRouterAuthStore.devNalarManagementConfigPaths[0]: #"{"apiKey":"sk-or-dev-management"}"#,
+        ])
+        let environment = FakeEnvironment([
+            "OPENROUTER_API_KEY": "sk-or-personal",
+            "OPENROUTER_MANAGEMENT_KEY": "sk-or-personal-management",
+        ])
+
+        let personal = OpenRouterAuthStore(profile: .personal, files: files, environment: environment)
+        let devNalar = OpenRouterAuthStore(profile: .devNalar, files: files, environment: environment)
+
+        XCTAssertEqual(personal.loadAPIKey()?.apiKey, "sk-or-personal")
+        XCTAssertEqual(personal.loadManagementKey(), "sk-or-personal-management")
+        XCTAssertEqual(devNalar.loadAPIKey()?.apiKey, "sk-or-dev")
+        XCTAssertEqual(devNalar.loadManagementKey(), "sk-or-dev-management")
+    }
+
+    func testDevNalarNeverFallsBackToPersonalEnvironment() {
+        let store = OpenRouterAuthStore(
+            profile: .devNalar,
+            files: FakeFiles(),
+            environment: FakeEnvironment([
+                "OPENROUTER_API_KEY": "sk-or-personal",
+                "OPENROUTER_MANAGEMENT_KEY": "sk-or-personal-management",
+            ])
+        )
+
+        XCTAssertNil(store.loadAPIKey())
+        XCTAssertNil(store.loadManagementKey())
+    }
+
     // MARK: - In-app save / delete / status (Customize → OpenRouter → API Key)
 
     func testSaveAPIKeyWritesTrimmedJSONConfigFile() throws {
@@ -33,7 +65,7 @@ final class OpenRouterAuthStoreTests: XCTestCase {
         try store.saveAPIKey("  sk-or-new  ")
 
         // Sorted-keys JSON, trimmed key — the exact bytes the auth store round-trips.
-        XCTAssertEqual(files.files[OpenRouterAuthStore.configPaths[0]], #"{"apiKey":"sk-or-new"}"#)
+        XCTAssertEqual(files.files[OpenRouterAuthStore.personalConfigPaths[0]], #"{"apiKey":"sk-or-new"}"#)
         XCTAssertEqual(store.loadAPIKey()?.apiKey, "sk-or-new")
     }
 
@@ -44,7 +76,7 @@ final class OpenRouterAuthStoreTests: XCTestCase {
         XCTAssertThrowsError(try store.saveAPIKey("   ")) { error in
             XCTAssertEqual(error as? OpenRouterAuthError, .missingKey)
         }
-        XCTAssertNil(files.files[OpenRouterAuthStore.configPaths[0]])
+        XCTAssertNil(files.files[OpenRouterAuthStore.personalConfigPaths[0]])
     }
 
     func testSavedKeyOverridesEnvironment() throws {
@@ -61,7 +93,7 @@ final class OpenRouterAuthStoreTests: XCTestCase {
 
     func testKeyStatusReportsAllFourStates() {
         let envKey = ["OPENROUTER_API_KEY": "sk-or-env"]
-        let file = [OpenRouterAuthStore.configPaths[0]: #"{"apiKey":"sk-or-file"}"#]
+        let file = [OpenRouterAuthStore.personalConfigPaths[0]: #"{"apiKey":"sk-or-file"}"#]
 
         XCTAssertEqual(OpenRouterAuthStore(files: FakeFiles(), environment: FakeEnvironment()).keyStatus(), .notSet)
         XCTAssertEqual(OpenRouterAuthStore(files: FakeFiles(), environment: FakeEnvironment(envKey)).keyStatus(), .fromEnvironment)
@@ -74,32 +106,28 @@ final class OpenRouterAuthStoreTests: XCTestCase {
 
     func testCurrentAPIKeyReturnsEffectiveKey() {
         let store = OpenRouterAuthStore(
-            files: FakeFiles([OpenRouterAuthStore.configPaths[0]: #"{"apiKey":"sk-or-file"}"#]),
+            files: FakeFiles([OpenRouterAuthStore.personalConfigPaths[0]: #"{"apiKey":"sk-or-file"}"#]),
             environment: FakeEnvironment(["OPENROUTER_API_KEY": "sk-or-env"])
         )
         XCTAssertEqual(store.currentAPIKey(), "sk-or-file")
     }
 
-    func testDeleteClearsPrimaryAndAlternatePathsWithEnvironmentFallback() throws {
-        let cases: [(paths: [Int], environment: [String: String])] = [
-            ([0], ["OPENROUTER_API_KEY": "sk-or-env"]),
-            ([0], [:]),
-            ([0, 1], [:]),
-            ([1], [:])
+    func testDeleteClearsSavedPathWithEnvironmentFallback() throws {
+        let cases: [[String: String]] = [
+            ["OPENROUTER_API_KEY": "sk-or-env"],
+            [:],
         ]
 
-        for entry in cases {
-            let contents = Dictionary(uniqueKeysWithValues: entry.paths.map {
-                (OpenRouterAuthStore.configPaths[$0], $0 == 0 ? #"{"apiKey":"sk-or-primary"}"# : "sk-or-alt")
-            })
+        for environment in cases {
+            let contents = [OpenRouterAuthStore.personalConfigPaths[0]: #"{"apiKey":"sk-or-primary"}"#]
             let files = FakeFiles(contents)
-            let store = OpenRouterAuthStore(files: files, environment: FakeEnvironment(entry.environment))
+            let store = OpenRouterAuthStore(files: files, environment: FakeEnvironment(environment))
 
             try store.deleteAPIKey()
 
-            for path in OpenRouterAuthStore.configPaths { XCTAssertNil(files.files[path], path) }
-            XCTAssertEqual(store.loadAPIKey()?.apiKey, entry.environment["OPENROUTER_API_KEY"])
-            XCTAssertEqual(store.keyStatus(), entry.environment.isEmpty ? .notSet : .fromEnvironment)
+            XCTAssertNil(files.files[OpenRouterAuthStore.personalConfigPaths[0]])
+            XCTAssertEqual(store.loadAPIKey()?.apiKey, environment["OPENROUTER_API_KEY"])
+            XCTAssertEqual(store.keyStatus(), environment.isEmpty ? .notSet : .fromEnvironment)
         }
     }
 
@@ -193,6 +221,19 @@ final class OpenRouterUsageMapperTests: XCTestCase {
 
 @MainActor
 final class OpenRouterProviderTests: XCTestCase {
+    func testProfilesUseDistinctProviderAndMetricIDs() {
+        let personal = OpenRouterProvider()
+        let devNalar = OpenRouterProvider(profile: .devNalar)
+
+        XCTAssertEqual(personal.provider.id, "openrouter")
+        XCTAssertEqual(personal.provider.displayName, "OpenRouter")
+        XCTAssertEqual(devNalar.provider.id, "openrouter-dev-nalar")
+        XCTAssertEqual(devNalar.provider.displayName, "OpenRouter · Dev Nalar")
+        XCTAssertTrue(personal.widgetDescriptors.allSatisfy { $0.id.hasPrefix("openrouter.") })
+        XCTAssertTrue(devNalar.widgetDescriptors.allSatisfy { $0.id.hasPrefix("openrouter-dev-nalar.") })
+        XCTAssertTrue(Set(personal.widgetDescriptors.map(\.id)).isDisjoint(with: devNalar.widgetDescriptors.map(\.id)))
+    }
+
     func testRefreshMapsBothEndpoints() async throws {
         let provider = OpenRouterProvider(
             authStore: makeAuthStore(key: "sk-or-test"),
@@ -316,6 +357,52 @@ final class OpenRouterProviderTests: XCTestCase {
 
         try provider.deleteAPIKey()
         XCTAssertEqual(provider.apiKeyStatus, .fromEnvironment)
+    }
+
+    /// Regression: `/activity` excludes today, so Month to Date summed only completed UTC days and
+    /// dropped today's spend (live Dev Nalar: history $47.45 vs This Month $51.03 on 2026-09-14).
+    func testActivityHistoryIncludesTodaysKeySpendSoMonthToDateIsComplete() async throws {
+        let now = ISO8601DateFormatter().date(from: "2026-09-14T17:10:00Z")!
+        let provider = OpenRouterProvider(
+            authStore: OpenRouterAuthStore(files: FakeFiles(), environment: FakeEnvironment([
+                "OPENROUTER_API_KEY": "sk-or-test", "OPENROUTER_MANAGEMENT_KEY": "sk-or-mgmt"
+            ])),
+            usageClient: OpenRouterUsageClient(http: RoutingHTTPClient { request in
+                switch request.url.absoluteString {
+                case OpenRouterUsageClient.creditsURL:
+                    return jsonResponse(["data": ["total_credits": 80, "total_usage": 66.68]])
+                case OpenRouterUsageClient.activityURL:
+                    XCTAssertEqual(request.headers["Authorization"], "Bearer sk-or-mgmt")
+                    return jsonResponse(["data": [
+                        ["date": "2026-09-13 00:00:00", "model": "a", "prompt_tokens": 10,
+                         "completion_tokens": 5, "requests": 1, "usage": 7.35],
+                        ["date": "2026-09-01 00:00:00", "model": "a", "prompt_tokens": 1,
+                         "completion_tokens": 1, "requests": 1, "usage": 1.16],
+                        ["date": "2026-08-31 00:00:00", "model": "a", "prompt_tokens": 1,
+                         "completion_tokens": 1, "requests": 1, "usage": 0.96]
+                    ]])
+                default:
+                    return jsonResponse(["data": ["is_free_tier": false, "usage_daily": 3.55, "usage_monthly": 12.06]])
+                }
+            }),
+            now: { now }
+        )
+
+        let snapshot = await provider.refresh()
+        let history = try XCTUnwrap(snapshot.usageHistory)
+        XCTAssertEqual(history.series.daily.first { $0.date == "2026-09-14" },
+                       DailyUsageEntry(date: "2026-09-14", totalTokens: 0, costUSD: 3.55))
+        // The completed-day line keeps its account-wide, today-free meaning.
+        guard case .values(_, let yesterday, _, _, _, _) = try XCTUnwrap(snapshot.line(label: "Yesterday (UTC)")) else {
+            return XCTFail("Missing Yesterday (UTC)")
+        }
+        XCTAssertEqual(yesterday.first?.number ?? 0, 7.35, accuracy: 0.0001)
+
+        let total = TotalSpendAggregator.total(
+            for: .monthToDate, providers: [provider.provider],
+            snapshots: [provider.provider.id: snapshot], now: now
+        )
+        XCTAssertEqual(total.totalUSD, 7.35 + 1.16 + 3.55, accuracy: 0.0001)
     }
 
     private func makeAuthStore(key: String) -> OpenRouterAuthStore {

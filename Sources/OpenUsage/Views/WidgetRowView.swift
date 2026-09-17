@@ -60,7 +60,7 @@ struct WidgetRowView: View {
                 rowContent
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 14)
         // Bar rows are multi-line and earn breathing room; single-line text rows (Today / Yesterday /
         // Last 30 Days) stay tighter so consecutive ones read as a cluster, not evenly-spaced
@@ -149,7 +149,7 @@ struct WidgetRowView: View {
                 .font(supportingFont)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
+                        .minimumScaleFactor(0.75)
                 .hoverTooltip(state.tooltip)
         case .healthy where data.alwaysShowPacing:
             // "Always show pacing" surfaces the projection on the otherwise-silent on-track row: the
@@ -162,7 +162,7 @@ struct WidgetRowView: View {
                     .font(supportingFont)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
+                        .minimumScaleFactor(0.75)
             }
         case .noData, .healthy, .level:
             EmptyView()
@@ -186,7 +186,7 @@ struct WidgetRowView: View {
                 Text(text)
                     .font(supportingFont)
                     .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
+                        .minimumScaleFactor(0.75)
             }
         }
         .foregroundStyle(.secondary)
@@ -306,7 +306,7 @@ struct WidgetRowView: View {
                         .foregroundStyle(.primary) // the value is the row's payload — match the bounded headline
                         .contentTransition(.numericText())
                         .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
+                        .minimumScaleFactor(0.75)
                         // Hover target is the value text itself, not the whole row — the same
                         // per-element pattern the bounded row uses for "x left" and "Resets in …". Reveals
                         // the exact figures the compact value shortens, or "No usage in this period" on a
@@ -355,6 +355,11 @@ struct WidgetRowView: View {
                 } else {
                     modelHover.inlineHover(false)
                 }
+            }
+            .onTapGesture {
+                guard data.hasModelBreakdown else { return }
+                modelHover.setPinned(true)
+                modelHover.isPresented = true
             }
             .motionAwareHoverPopover(
                 isPresented: Binding(
@@ -418,7 +423,7 @@ struct WidgetRowView: View {
                 .font(.system(size: density.supportingPointSize, weight: .semibold))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
+                        .minimumScaleFactor(0.75)
             unknownModelWarningIcon
         }
     }

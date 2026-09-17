@@ -16,6 +16,7 @@ struct WidgetGroupedListView: View {
     @Environment(\.colorScheme) private var colorScheme
     let reorderSpaceName: String
     @Binding var reorderLift: ReorderLift?
+    var providerIDs: Set<String>? = nil
 
     @State private var frameStore = ReorderFrameStore()
     @State private var activeProviderID: String?
@@ -26,10 +27,12 @@ struct WidgetGroupedListView: View {
         // Provider-section spacing is noticeably wider than the in-card row rhythm (so groups
         // still read as groups); the exact step comes from the density setting.
         VStack(alignment: .leading, spacing: density.sectionSpacing) {
-            ForEach(layout.displayGroups) { group in
+            ForEach(layout.displayGroups.filter { providerIDs?.contains($0.provider.id) ?? true }) { group in
                 section(group)
+                    .id("provider-detail-\(group.provider.id)")
             }
         }
+        .scrollTargetLayout()
         .frame(maxWidth: .infinity, alignment: .leading)
         .onPreferenceChange(ReorderFramePreferenceKey.self) { frameStore.frames = $0 }
         .animation(Motion.spring, value: layout.displayGroups.map(\.provider.id))
@@ -133,7 +136,7 @@ struct WidgetGroupedListView: View {
         let cardRows = metricCardRows(
             alwaysRows: alwaysRows,
             expandedRows: expandedRows,
-            hasExpandedMetrics: group.hasExpandedMetrics,
+            hasExpandedMetrics: !expandedRows.isEmpty,
             isExpanded: isExpanded,
             links: group.provider.visibleLinks
         )
@@ -159,7 +162,13 @@ struct WidgetGroupedListView: View {
     private func resolvedRows(_ widgets: [PlacedWidget]) -> [ResolvedRow] {
         widgets.compactMap { widget -> ResolvedRow? in
             guard let descriptor = layout.descriptor(for: widget) else { return nil }
-            return ResolvedRow(widget: widget, descriptor: descriptor, data: dataStore.data(for: descriptor))
+            let data = dataStore.data(for: descriptor)
+            guard DashboardMetricVisibility.shouldShow(
+                hasData: data.hasData,
+                hasSnapshot: dataStore.snapshots[descriptor.providerID] != nil,
+                hasError: dataStore.errorMessage(for: descriptor.providerID) != nil
+            ) else { return nil }
+            return ResolvedRow(widget: widget, descriptor: descriptor, data: data)
         }
     }
 
