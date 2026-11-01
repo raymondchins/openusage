@@ -82,7 +82,7 @@ final class AppContainer {
         let apiKeyProviders = providers.compactMap { $0 as? any APIKeyManaging }
         let enablement = ProviderEnablementStore()
         let dashboardScopes = DashboardScopeStore(
-            defaultObservedProviderIDs: ["netra-dev-nalar", "openrouter-dev-nalar", "railway"]
+            defaultObservedProviderIDs: ["anthropic-api-nalarx", "netra-dev-nalar", "deepseek-dev-nalar", "openrouter-dev-nalar", "railway"]
         )
         let notificationSettings = NotificationSettingsStore()
         let additionalClaudeIDs = providers.map(\.provider.id).filter {

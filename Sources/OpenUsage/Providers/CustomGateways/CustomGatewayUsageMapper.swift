@@ -82,6 +82,18 @@ enum CustomGatewayUsageMapper {
                                                         .init(number: tokens, kind: .count, label: "tokens")])]
     }
 
+    /// Netra's wallet is organization-wide and shared across API keys. The balance endpoint reports
+    /// exact nano-USD strings; normalize the remaining credit into the app's dollar vocabulary.
+    static func netraBalance(_ data: Data) throws -> [MetricLine] {
+        let text = try mcpText(data)
+        guard let object = ProviderParse.jsonObject(Data(text.utf8)),
+              let balance = object["balance"] as? [String: Any],
+              balance["currency"] as? String == "USD",
+              let nanos = ProviderParse.number(balance["remaining_credit_nanos"]),
+              nanos.isFinite, nanos >= 0 else { throw CustomGatewayError.invalidResponse }
+        return [.values(label: "Balance", values: [.init(number: nanos / 1_000_000_000, kind: .dollars)])]
+    }
+
     static func kenariBalance(_ data: Data) throws -> [MetricLine] {
         let text = try mcpText(data)
         guard let match = captures(#"Saldo:\s*Rp\s*([0-9.]+(?:,[0-9]+)?)"#, text),

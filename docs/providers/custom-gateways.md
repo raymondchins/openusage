@@ -10,14 +10,16 @@ Existing exported keys require no new credential copy.
 | Vercel AI Gateway | `vercelgateway` / `AI_GATEWAY_API_KEY` | GET `https://ai-gateway.vercel.sh/v1/credits` | USD balance and total used |
 | DeepSeek | `deepseek` / `DEEPSEEK_API_KEY` | GET `https://api.deepseek.com/user/balance` | Account balance (total, topped up, granted). No usage history, so it never appears in Total Spend |
 | Kenari | `kenari` / `KENARI_API_KEY` | POST `https://kenari.id/mcp`: `kenari_balance`, `kenari_quota` | PAYG balance, weekly and 30-day plan allowance, all IDR |
-| Netra Runtime | `netra` / `NETRARUNTIME_API_KEY` | POST `https://api.netraruntime.com/mcp`: `netra_list_requests` | Today, Yesterday, last 30 UTC days (today included), billed USD/model/token breakdown and daily spend chart, scoped to this API key |
+| Netra Runtime | `netra` / `NETRARUNTIME_API_KEY` | POST `https://api.netraruntime.com/mcp`: `netra_get_balance`, `netra_list_requests` | Organization wallet balance plus Today, Yesterday, last 30 UTC days (today included), billed USD/model/token breakdown and daily spend chart |
 
 MCP calls accept both JSON and event-stream responses, resolving the JSON-only HTTP 406 problem.
 Kenari exposes Rupiah-formatted text rather than a structured quota object; unexpected formats fail
 explicitly. A valid balance remains visible with a warning when its separate plan request fails.
-Netra cost uses `cost_nanos / 1e9`; cached tokens are already part of prompt tokens and are not added
-twice. Its usage ledger may lag and does not count all failed requests. Netra does not expose an account
-balance or subscription-quota tool in the currently advertised MCP tool list; no balance is invented.
+Netra balance uses `remaining_credit_nanos / 1e9`; it is the organization wallet shared across API keys,
+not this key's spend or a per-key budget. Netra cost uses `cost_nanos / 1e9`; cached tokens are already
+part of prompt tokens and are not added twice. Its usage ledger may lag and does not count all failed
+requests. Balance and usage load independently; a failed endpoint leaves the other data visible with
+a warning. Balance is enabled by default in each card's On Demand section and is never added to spend totals.
 
 Netra returns one ledger row per request with its own timestamp; the reader totals them per UTC day.
 One query covers at most 31 days, so each refresh reads today plus the previous 30 UTC days. Today and
@@ -40,3 +42,13 @@ into this repository. Shared Kenari keys cannot read owner balance/quota; use th
 
 References: [Kenari API documentation](https://kenari.id/en/docs/agents),
 [Vercel AI Gateway](https://vercel.com/docs/ai-gateway).
+
+## Anthropic API (Console organization)
+
+`Anthropic API · Nalarx` (`anthropic-api-nalarx` / `ANTHROPIC_ADMIN_KEY_NALARX`) reads the organization's
+Usage and Cost Admin API (GET `/v1/organizations/cost_report` and `/usage_report/messages`) with an Admin
+API key. Ordinary API keys are rejected with HTTP 401, and individual (personal) Console accounts can't
+create Admin keys, so a personal org can't be tracked this way. Anthropic exposes no credit balance:
+Monthly Credit is the configured $500 limit minus this UTC calendar month's reported cost, resetting on the
+1st. Today, Yesterday, Last 30 Days, the trend and model breakdown come from the same reports (UTC days,
+about 5 minutes of lag) and count toward API Cost. The card defaults to `Observed`.

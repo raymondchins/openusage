@@ -9,6 +9,7 @@ protocol EnvironmentReading: Sendable {
 struct ProcessEnvironmentReader: EnvironmentReading {
     var processEnvironment: [String: String] = ProcessInfo.processInfo.environment
     var shellEnvironment: LoginShellEnvironment = .shared
+    var credentialsFile: SharedCredentialsFile = .shared
     var launchSnapshot: @Sendable () -> ShellEnvironmentSnapshot? = { ShellEnvironmentSnapshotStore.launchSnapshot }
 
     private static let identityKeys = Set(ShellEnvironmentSnapshot.capturedKeys)
@@ -32,7 +33,8 @@ struct ProcessEnvironmentReader: EnvironmentReading {
         if Self.identityKeys.contains(name), let snapshot = launchSnapshot() {
             return snapshot.values[name]?.nilIfEmpty
         }
-        return shellEnvironment.value(for: name)
+        // Local fork: keys the TTY-only shell profile hides from the capture. See `SharedCredentialsFile`.
+        return shellEnvironment.value(for: name) ?? credentialsFile.value(for: name)
     }
 }
 

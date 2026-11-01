@@ -533,6 +533,13 @@ extension WidgetData {
         return absoluteLevelState(used: used, limit: limit)
     }
 
+    /// Severity from the current share used only, ignoring reset timing and projected pace.
+    /// Overview cards use this so their compact status color reflects the visible amount left.
+    var absoluteLevelSeverity: MeterSeverity? {
+        guard hasData, let limit, limit > 0 else { return nil }
+        return absoluteLevelState(used: used, limit: limit).severity
+    }
+
     /// Color from the share used when there's no trustworthy pace projection (no reset window, or a
     /// projection deliberately distrusted near-empty): yellow at 80% used, red at 90%, blue below.
     /// Carries no projection copy or tick — a plain level reading.

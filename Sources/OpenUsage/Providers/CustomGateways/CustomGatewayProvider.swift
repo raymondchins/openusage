@@ -49,11 +49,16 @@ final class CustomGatewayProvider: APIKeyManaging {
     let client: CustomGatewayUsageClient
     let reportDefaults: UserDefaults
     let credentialEnvironmentName: String
+    /// Netra only: false reads the wallet balance alone, skipping the per-request ledger (too large to
+    /// page through on every refresh for high-volume keys).
+    let tracksUsageHistory: Bool
 
     init(_ gateway: CustomGateway, authStore: CustomGatewayAuthStore? = nil,
          client: CustomGatewayUsageClient = CustomGatewayUsageClient(), defaults: UserDefaults = .standard,
-         providerID: String? = nil, displayName: String? = nil, environmentNames: [String]? = nil) {
+         providerID: String? = nil, displayName: String? = nil, environmentNames: [String]? = nil,
+         tracksUsageHistory: Bool = true) {
         self.gateway = gateway
+        self.tracksUsageHistory = tracksUsageHistory
         let resolvedID = providerID ?? gateway.rawValue
         self.provider = Provider(id: resolvedID, displayName: displayName ?? gateway.name,
                                  icon: .providerMark(gateway.rawValue))
@@ -87,13 +92,16 @@ final class CustomGatewayProvider: APIKeyManaging {
                 $0.exportingLimit("last30", unit: "usd", source: .value(kind: .dollars))
             }
         case .netra:
-            NetraUsageWidgets.descriptors(provider: provider)
+            [
+                .dollarBalance(id: "\(provider.id).balance", provider: provider, title: "Organization Balance", metricLabel: "Balance", valueWord: "left")
+                    .exportingLimit("balance", kind: .balance, unit: "usd", source: .value(kind: .dollars))
+            ] + (tracksUsageHistory ? NetraUsageWidgets.descriptors(provider: provider) : [])
         case .deepseek:
             // DeepSeek's API exposes only the account balance — no usage history or spend limit.
             [
-                .dollarBalance(id: "deepseek.balance", provider: provider, title: "Balance", valueWord: "left"),
-                .values(id: "deepseek.toppedUp", provider: provider, title: "Topped Up Balance"),
-                .values(id: "deepseek.granted", provider: provider, title: "Granted Balance")
+                .dollarBalance(id: "\(provider.id).balance", provider: provider, title: "Balance", valueWord: "left"),
+                .values(id: "\(provider.id).toppedUp", provider: provider, title: "Topped Up Balance"),
+                .values(id: "\(provider.id).granted", provider: provider, title: "Granted Balance")
             ]
         case .kenari:
             [
@@ -141,9 +149,35 @@ final class CustomGatewayProvider: APIKeyManaging {
                 mapped = (nil, lines)
             case .netra:
                 let now = Date()
-                let details = try await NetraUsageDetailsClient(http: client.http).fetch(apiKey: key, now: now)
-                return .make(provider: provider, plan: "API Key Usage", lines: details.lines(now: now),
-                             refreshedAt: now, usageHistory: details.history)
+                var lines: [MetricLine] = []
+                var warnings: [String] = []
+                var balanceError: Error?
+                do {
+                    lines += try CustomGatewayUsageMapper.netraBalance(
+                        await client.fetch(.netra, apiKey: key, tool: "netra_get_balance")
+                    )
+                } catch {
+                    balanceError = error
+                    AppLog.warn(LogTag.plugin(provider.id), "Netra balance unavailable: \(error.localizedDescription)")
+                    warnings.append("Balance unavailable.")
+                }
+                guard tracksUsageHistory else {
+                    if let balanceError { throw balanceError }
+                    return .make(provider: provider, plan: "Shared Wallet", lines: lines, refreshedAt: now)
+                }
+                do {
+                    let details = try await NetraUsageDetailsClient(http: client.http).fetch(apiKey: key, now: now)
+                    lines += details.lines(now: now)
+                    return .make(provider: provider, plan: "Shared Wallet", lines: lines,
+                                 refreshedAt: now, usageHistory: details.history,
+                                 warning: warnings.isEmpty ? nil : warnings.joined(separator: " "))
+                } catch {
+                    AppLog.warn(LogTag.plugin(provider.id), "Netra usage history unavailable: \(error.localizedDescription)")
+                    guard !lines.isEmpty else { throw balanceError ?? error }
+                    warnings.append("Usage history unavailable.")
+                    return .make(provider: provider, plan: "Shared Wallet", lines: lines,
+                                 refreshedAt: now, warning: warnings.joined(separator: " "))
+                }
             case .deepseek:
                 let balance = try CustomGatewayUsageMapper.deepseek(await client.fetch(gateway, apiKey: key))
                 return .make(provider: provider, plan: "API Balance", lines: balance.lines, refreshedAt: Date(),

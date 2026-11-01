@@ -114,7 +114,14 @@ enum DashboardOverviewMetricSelector {
         // Nothing resolved yet (loading or failed): let the card say "Waiting for Data" / "Connection
         // Needs Attention" instead of claiming the period had no usage.
         let periodLine = period.metric ?? (metrics.isEmpty ? nil : period.noData)
-        if emphasis == .spend { return periodLine }
+        if emphasis == .spend {
+            if let balance = metrics.first(where: { $0.title.localizedCaseInsensitiveContains("balance") }) {
+                var result = DashboardOverviewMetric(balance)
+                result.secondaryLine = periodLine.map { "\($0.title) · \($0.headline)" }
+                return result
+            }
+            return periodLine
+        }
 
         // Prefer the provider-wide weekly quota for comparable overview rows.
         // Keep real nonweekly limits as the fallback; never relabel a session as weekly.
@@ -208,11 +215,12 @@ enum DashboardOverviewPeriodMetric {
 }
 
 struct DashboardOverviewMetric: Hashable {
+    var secondaryLine: String? = nil
     let title: String
     let headline: String
     let resetLabel: String?
     let fraction: Double?
-    /// The Detail meter's pace verdict, so both views color the same bar the same way.
+    /// Absolute remaining-limit severity. Overview deliberately ignores reset timing and pace.
     let severity: WidgetData.MeterSeverity?
 
     init(
@@ -234,7 +242,7 @@ struct DashboardOverviewMetric: Hashable {
         headline = metric.isBounded ? metric.boundedHeadline : metric.unboundedDetail
         resetLabel = metric.isBounded ? metric.resetLabel : nil
         fraction = metric.isBounded ? metric.fraction : nil
-        severity = metric.isBounded ? metric.meterState().severity : nil
+        severity = metric.isBounded ? metric.absoluteLevelSeverity : nil
     }
 }
 
@@ -277,7 +285,7 @@ struct DashboardOverviewCardContent: View {
                 .font(.system(size: 11)).lineLimit(1).minimumScaleFactor(0.8)
                 GeometryReader { proxy in
                     Capsule().fill(.quaternary)
-                    // Same pace-verdict palette as the Detail meter (blue / yellow / red).
+                    // Overview is an absolute remaining-limit summary (blue / yellow / red).
                     Capsule()
                         .fill(metric.severity.map(Theme.meterFill) ?? AnyShapeStyle(Color.secondary))
                         .frame(width: proxy.size.width * fraction)
@@ -285,10 +293,20 @@ struct DashboardOverviewCardContent: View {
                 .frame(height: 3)
                 .accessibilityLabel("\(metric.title): \(metric.headline)")
             } else {
-                Text(metric.map { "\($0.title) · \($0.headline)" }
-                    ?? (warning ? "Connection Needs Attention" : "Waiting for Data"))
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
-                    .lineLimit(1).minimumScaleFactor(0.8)
+                if let metric {
+                    (Text("\(metric.title) · ").foregroundColor(.secondary)
+                        + Text(metric.headline).foregroundColor(.primary).fontWeight(.semibold))
+                        .font(.system(size: 11))
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                    if let secondaryLine = metric.secondaryLine {
+                        Text(secondaryLine).font(.system(size: 10)).foregroundStyle(.secondary)
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                } else {
+                    Text(warning ? "Connection Needs Attention" : "Waiting for Data")
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
         }
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)

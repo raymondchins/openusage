@@ -61,9 +61,11 @@ daily history; providers without it are excluded instead of being shown as zero.
 management-key activity feed supplies completed UTC-day history.
 
 Overview cards without a quota follow the selected period. In Mine, a provider with a limit or
-balance keeps showing that; a provider without one (Netra Runtime, or Claude/Codex while their
+balance keeps showing that; a provider without one (Claude/Codex while their
 quota is unavailable) shows the selected period's spend and tokens — the same numbers as its row
-in the donut legend. In Observed every card follows the period. A period with nothing recorded reads
+in the donut legend. In Observed, wallet balances stay prominent with selected-period spend underneath;
+other cards follow the period. Netra labels its balance Organization Balance and its plan Shared Wallet.
+A period with nothing recorded reads
 "No data" for that period instead of falling back to Today. Sources that only cover completed UTC
 days (OpenRouter history; Vercel's 30-day report) are labeled "Excl. Today". Vercel Usage only
 reports its current billing cycle, so with MTD selected it shows "Billing Cycle", not MTD. The
@@ -88,4 +90,11 @@ local credential stores. Dragging an Overview card reorders that provider in bot
 on-demand charges, and the main resource cost lines. It uses the team's billing cycle (for example the
 7th to the 7th), not the calendar month, so the credit left and reset match Vercel's Usage page; if the
 cycle can't be read, the card shows an error instead of guessing. The `Netra Runtime · Dev Nalar` card uses its own
-credential file and defaults to `Observed`, so it never shares the personal Netra card's API key.
+credential file and defaults to `Observed`, so it never shares the personal Netra card's API key. Both cards read the
+organization wallet balance exposed by `netra_get_balance`; the wallet itself is shared across keys.
+The Dev Nalar card shows that balance only: its key logs thousands of requests a day, more than the
+per-request ledger reader can page through on each refresh, so it skips usage history.
+
+Keys missing from the process and login-shell environment also resolve from `~/.claude/.credentials.shared`
+(plain `KEY=value` lines). The shell profile loads that file only for TTY terminals, so the app reads it
+directly instead of relying on the login-shell capture.

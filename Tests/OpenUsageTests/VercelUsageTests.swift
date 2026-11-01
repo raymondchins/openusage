@@ -2,16 +2,17 @@ import XCTest
 @testable import OpenUsage
 
 final class VercelUsageTests: XCTestCase {
-    func testMapperExcludesPlatformFeeFromIncludedCredit() throws {
+    func testMapperExcludesSubscriptionsFromIncludedCredit() throws {
         let response = VercelUsageResponse(
             period: .init(from: "2026-09-07T07:00:00.000Z", to: "2026-10-07T07:00:00.000Z"),
-            context: "personal", pricingUnit: "USD",
+            context: "personal", costUnit: "USD",
+            creditBalance: .init(currency: "USD", allocated: 20, used: 1.26, remaining: 18.74),
             services: [
-                .init(name: "Pro", pricingQuantity: 20, pricingUnit: "USD", effectiveCost: 20, billedCost: 0),
-                .init(name: "Build CPU Minutes", pricingQuantity: 1.08, pricingUnit: "USD", effectiveCost: 1.08, billedCost: 0),
-                .init(name: "Web Analytics Events", pricingQuantity: 0.18, pricingUnit: "USD", effectiveCost: 0.18, billedCost: 0)
+                .init(name: "Pro", cost: 20, category: "subscription"),
+                .init(name: "Build CPU Minutes", cost: 1.08, category: "usage"),
+                .init(name: "Web Analytics Events", cost: 0.18, category: "usage")
             ],
-            totals: .init(pricingQuantity: 21.26, effectiveCost: 21.26, billedCost: 0)
+            totals: .init(cost: 21.26)
         )
 
         let result = try VercelUsageMapper.map(response)
@@ -23,6 +24,38 @@ final class VercelUsageTests: XCTestCase {
         XCTAssertEqual(used, 1.26, accuracy: 0.0001)
         XCTAssertEqual(limit, 20)
         XCTAssertEqual(reset, OpenUsageISO8601.date(from: "2026-10-07T07:00:00.000Z"))
+        guard case .values(_, let onDemand, _, _, _, _) = result.lines[2] else { return XCTFail("Expected on-demand line") }
+        XCTAssertEqual(onDemand.first?.number ?? -1, 0, accuracy: 0.0001)
+    }
+
+    /// Regression: CLI 63 renamed `pricingUnit`/`effectiveCost`/`billedCost` and added `creditBalance`,
+    /// so every refresh failed with "incomplete or changed format" and the card showed a stale $12.49
+    /// left while the credit was fully used. Usage past the allocation is on-demand.
+    func testDecodesCLI63ShapeAndReportsOverageAsOnDemand() throws {
+        let json = #"""
+        {"period":{"from":"2026-10-07T07:00:00.000Z","to":"2026-11-07T08:00:00.000Z"},
+         "context":"team","costUnit":"USD",
+         "creditBalance":{"cadence":"monthly","currency":"USD","allocated":20,"used":20,"remaining":0},
+         "services":[
+          {"name":"Pro","product":"pro","quantity":1,"unit":"licenses","cost":20,"included":false,"category":"subscription"},
+          {"name":"Observability Events","product":"observabilityEvent","quantity":13525361,"unit":"Events","cost":16.23,"included":false,"category":"usage"},
+          {"name":"Speed Insights Plus","product":"analytics","quantity":1,"unit":"licenses","cost":10,"included":false,"category":"subscription"},
+          {"name":"Build CPU Minutes","product":"buildCpuMinutes","quantity":380,"unit":"minute","cost":7.77,"included":false,"category":"usage"},
+          {"name":"Page Integrity Views","product":"pageIntegrityView","quantity":0,"cost":0,"included":false,"category":"usage"}
+         ],
+         "totals":{"cost":54.0}}
+        """#
+        let response = try JSONDecoder().decode(VercelUsageResponse.self, from: Data(json.utf8))
+        let result = try VercelUsageMapper.map(response)
+        guard case .progress(_, let used, let limit, .dollars, _, _, _) = result.lines[0] else {
+            return XCTFail("Expected included-credit progress")
+        }
+        XCTAssertEqual(limit - used, 0, accuracy: 0.0001)
+        guard case .values(_, let usage, _, _, _, _) = result.lines[1], case .values(_, let onDemand, _, _, _, _) = result.lines[2] else {
+            return XCTFail("Expected usage and on-demand lines")
+        }
+        XCTAssertEqual(usage.first?.number ?? -1, 24.0, accuracy: 0.0001)
+        XCTAssertEqual(onDemand.first?.number ?? -1, 4.0, accuracy: 0.0001)
     }
 
     /// Regression: the dashboard showed $15.61 left because `vercel usage` defaults to the calendar
@@ -40,7 +73,7 @@ final class VercelUsageTests: XCTestCase {
         XCTAssertEqual(runner.calls.map(\.first), ["whoami", "api", "usage"])
         XCTAssertEqual(runner.calls[1], ["api", "/v2/teams/team_abc123", "--raw", "--non-interactive"])
         XCTAssertEqual(runner.calls[2], ["usage", "--json", "--non-interactive",
-                                         "--from", "2026-09-07T07:00:00.000Z", "--to", "2026-10-07T07:00:00.000Z"])
+                                         "--since", "2026-09-07T07:00:00.000Z", "--until", "2026-10-07T07:00:00.000Z"])
         let mapped = try VercelUsageMapper.map(response)
         guard case .progress(_, let used, let limit, .dollars, let reset, _, _) = mapped.lines[0] else {
             return XCTFail("Expected included-credit progress")
@@ -103,10 +136,11 @@ private final class VercelCLIStub: ProcessRunning, @unchecked Sendable {
             ("ISR Writes", 0.0043), ("Image Optimization Cache Reads", 0.0003)
         ]
         let items = services.map {
-            #"{"name":"\#($0.0)","pricingQuantity":\#($0.1),"pricingUnit":"USD","effectiveCost":\#($0.1),"billedCost":0}"#
+            let category = $0.0 == "Pro" ? "subscription" : "usage"
+            return #"{"name":"\#($0.0)","quantity":1,"unit":"u","cost":\#($0.1),"included":false,"category":"\#(category)"}"#
         }
         return #"{"period":{"from":"2026-09-07T07:00:00.000Z","to":"2026-10-07T07:00:00.000Z"},"#
-            + #""context":"team","pricingUnit":"USD","services":[\#(items.joined(separator: ","))],"#
-            + #""totals":{"pricingQuantity":22.8762,"effectiveCost":22.8762,"billedCost":0},"chargeCount":1}"#
+            + #""context":"team","costUnit":"USD","#
+            + #""services":[\#(items.joined(separator: ","))],"totals":{"cost":22.8762}}"#
     }()
 }

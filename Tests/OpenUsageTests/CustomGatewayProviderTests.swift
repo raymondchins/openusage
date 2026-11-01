@@ -68,11 +68,64 @@ final class CustomGatewayProviderTests: XCTestCase {
         XCTAssertThrowsError(try CustomGatewayUsageMapper.netra(envelope(#"{"has_more":true,"items":[]}"#)))
     }
 
+    func testNetraBalanceMapsRemainingNanoUSDAndUsesBalanceTool() async throws {
+        let data = try envelope(#"{"balance":{"currency":"USD","remaining_credit_nanos":"998485688600","open_lease_credit_nanos":"0"}}"#)
+        XCTAssertEqual(try CustomGatewayUsageMapper.netraBalance(data), [
+            .values(label: "Balance", values: [.init(number: 998.4856886, kind: .dollars)])
+        ])
+        XCTAssertThrowsError(try CustomGatewayUsageMapper.netraBalance(
+            envelope(#"{"balance":{"currency":"EUR","remaining_credit_nanos":"1"}}"#)
+        ))
+
+        let http = FakeHTTPClient(response: HTTPResponse(statusCode: 200, headers: [:], body: Data()))
+        _ = try await CustomGatewayUsageClient(http: http).fetch(.netra, apiKey: "test-only-key", tool: "netra_get_balance")
+        let request = try XCTUnwrap(http.requests.first)
+        let object = try XCTUnwrap(ProviderParse.jsonObject(try XCTUnwrap(request.body)))
+        XCTAssertEqual((object["params"] as? [String: Any])?["name"] as? String, "netra_get_balance")
+    }
+
     func testMCPToolErrorAndSSE() throws {
         XCTAssertThrowsError(try CustomGatewayUsageMapper.mcpText(envelope("not authorized", error: true)))
         let json = String(decoding: try envelope("Saldo: Rp 1.234"), as: UTF8.self)
         XCTAssertEqual(try CustomGatewayUsageMapper.mcpText(Data("event: message\ndata: \(json)\n\n".utf8)), "Saldo: Rp 1.234")
         XCTAssertThrowsError(try CustomGatewayUsageMapper.kenariBalance(envelope("format changed")))
+    }
+
+    @MainActor
+    func testNetraRetainsBalanceWhenLedgerFailsAndUsageWhenBalanceFails() async throws {
+        let auth = CustomGatewayAuthStore(.netra, files: FakeFiles(),
+            environment: FakeEnvironment(["NETRARUNTIME_API_KEY": "test-only-key"]))
+        for balanceWorks in [true, false] {
+            let payload = balanceWorks
+                ? #"{"balance":{"currency":"USD","remaining_credit_nanos":"0"}}"#
+                : #"{"scope":"authenticated_api_key","has_more":false,"items":[]}"#
+            let http = FakeHTTPClient(response: .init(statusCode: 200, headers: [:], body: try envelope(payload)))
+            let provider = CustomGatewayProvider(.netra, authStore: auth, client: .init(http: http))
+            let snapshot = await provider.refresh()
+            XCTAssertFalse(snapshot.lines.contains(where: \.isError))
+            XCTAssertEqual(snapshot.line(label: "Balance") != nil, balanceWorks)
+            XCTAssertEqual(snapshot.usageHistory != nil, !balanceWorks)
+            XCTAssertEqual(snapshot.warning, balanceWorks ? "Usage history unavailable." : "Balance unavailable.")
+            XCTAssertEqual(http.requests.count, 2)
+        }
+    }
+
+    /// Regression: Dev Nalar's ledger outgrew the 2,000-request reader, so its card carried a permanent
+    /// "Usage history unavailable" warning. A balance-only card never reads the ledger.
+    @MainActor
+    func testBalanceOnlyNetraSkipsLedgerAndWarning() async throws {
+        let auth = CustomGatewayAuthStore(.netra, files: FakeFiles(),
+            environment: FakeEnvironment(["NETRARUNTIME_API_KEY": "test-only-key"]))
+        let http = FakeHTTPClient(response: .init(statusCode: 200, headers: [:], body: try envelope(
+            #"{"balance":{"currency":"USD","remaining_credit_nanos":"926500000000"}}"#)))
+        let provider = CustomGatewayProvider(.netra, authStore: auth, client: .init(http: http),
+                                             providerID: "netra-dev-nalar", tracksUsageHistory: false)
+        let snapshot = await provider.refresh()
+        XCTAssertNil(snapshot.warning)
+        XCTAssertNotNil(snapshot.line(label: "Balance"))
+        XCTAssertNil(snapshot.usageHistory)
+        XCTAssertEqual(http.requests.count, 1)
+        XCTAssertEqual(provider.widgetDescriptors.map(\.id), ["netra-dev-nalar.balance"])
     }
 
     func testAuthReadsOnlyProviderKeyAndHonorsSavedOverride() {

@@ -43,6 +43,7 @@ final class DashboardScopeStore {
     private static let mineOverviewEmphasisKey = "openusage.dashboardScope.mineOverviewEmphasis.v1"
     private static let observedOverviewEmphasisKey = "openusage.dashboardScope.observedOverviewEmphasis.v1"
     private static let openRouterAccountSplitMigrationKey = "openusage.dashboardScope.openRouterAccountSplit.v1"
+    private static let deepSeekDevNalarMigrationKey = "openusage.dashboardScope.deepSeekDevNalar.v1"
 
     private(set) var observedProviderIDs: Set<String>
     private(set) var overviewEmphasisByScope: [DashboardScope: DashboardOverviewEmphasis]
@@ -66,6 +67,15 @@ final class DashboardScopeStore {
             if hadLegacyObservedRuntime || defaultObservedProviderIDs.contains("openrouter-dev-nalar") {
                 defaults.set(true, forKey: Self.openRouterAccountSplitMigrationKey)
             }
+        }
+        // DeepSeek Dev Nalar arrived after observed lists were already saved; place it once.
+        if !defaults.bool(forKey: Self.deepSeekDevNalarMigrationKey),
+           defaultObservedProviderIDs.contains("deepseek-dev-nalar") {
+            if defaults.stringArray(forKey: Self.observedProviderIDsKey) != nil,
+               observedProviderIDs.insert("deepseek-dev-nalar").inserted {
+                defaults.set(observedProviderIDs.sorted(), forKey: Self.observedProviderIDsKey)
+            }
+            defaults.set(true, forKey: Self.deepSeekDevNalarMigrationKey)
         }
         self.observedProviderIDs = observedProviderIDs
         self.overviewEmphasisByScope = [

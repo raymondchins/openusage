@@ -106,6 +106,15 @@ final class DashboardOverviewPeriodTests: XCTestCase {
         XCTAssertEqual(result?.title, "Last 4 Weeks")
     }
 
+    func testObservedKeepsWalletBalanceAlongsideSelectedPeriod() {
+        var balance = WidgetData(title: "Organization Balance", icon: netra.icon, kind: .dollars, used: 998)
+        balance.values = [MetricValue(number: 998, kind: .dollars)]
+        let result = select(.monthToDate, emphasis: .spend, metrics: [balance, todayRow()])
+        XCTAssertEqual(result?.title, "Organization Balance")
+        XCTAssertEqual(result?.secondaryLine, "MTD · $0.12 · 1M tokens")
+        XCTAssertNil(result?.fraction)
+    }
+
     func testCompletedDaySourcesAreLabeledExcludingToday() {
         XCTAssertEqual(DashboardOverviewPeriodMetric.title(for: .last7, providerID: "openrouter-dev-nalar",
                                                            customRange: nil, now: now), "7 Days (Excl. Today)")

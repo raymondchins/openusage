@@ -45,7 +45,7 @@ struct VercelUsageClient: Sendable {
         // Read the cycle from the team's billing record and query exactly that window.
         let period = try billingPeriod(executable: executable)
         let range = VercelBillingPeriod.cliRange(period)
-        return try run(executable, ["usage", "--json", "--non-interactive", "--from", range.from, "--to", range.to],
+        return try run(executable, ["usage", "--json", "--non-interactive", "--since", range.from, "--until", range.to],
                        as: VercelUsageResponse.self, failure: .commandFailed)
     }
 
@@ -107,24 +107,27 @@ struct VercelTeam: Decodable, Sendable {
     let billing: Billing?
 }
 
+/// `vercel usage --json` shape since CLI 63 (`costUnit`, per-service `cost` + `category`). `creditBalance`
+/// is only sent for the default window, not for an explicit `--since/--until` range.
 struct VercelUsageResponse: Decodable, Sendable {
     struct Period: Decodable, Sendable { let from: String; let to: String }
-    struct Totals: Decodable, Sendable {
-        let pricingQuantity: Double
-        let effectiveCost: Double
-        let billedCost: Double
+    struct Totals: Decodable, Sendable { let cost: Double }
+    struct CreditBalance: Decodable, Sendable {
+        let currency: String
+        let allocated: Double
+        let used: Double
+        let remaining: Double
     }
     struct Service: Decodable, Sendable {
         let name: String
-        let pricingQuantity: Double
-        let pricingUnit: String
-        let effectiveCost: Double
-        let billedCost: Double
+        let cost: Double
+        let category: String
     }
 
     let period: Period
     let context: String
-    let pricingUnit: String
+    let costUnit: String
+    let creditBalance: CreditBalance?
     let services: [Service]
     let totals: Totals
 }
@@ -186,29 +189,33 @@ enum VercelUsageMapper {
     ]
 
     static func map(_ response: VercelUsageResponse) throws -> (plan: String, lines: [MetricLine]) {
-        guard response.pricingUnit == "USD",
-              response.services.allSatisfy({ $0.effectiveCost.isFinite && $0.effectiveCost >= 0
-                  && $0.billedCost.isFinite && $0.billedCost >= 0 }) else {
+        let credit = response.creditBalance
+        guard response.costUnit == "USD", credit.map({ $0.currency == "USD" }) ?? true,
+              [credit?.allocated ?? 0, credit?.used ?? 0].allSatisfy({ $0.isFinite && $0 >= 0 }),
+              response.services.allSatisfy({ $0.cost.isFinite && $0.cost >= 0 }) else {
             throw VercelUsageError.invalidResponse
         }
-        // The CLI includes the prorated Pro platform fee as a service. The dashboard's Included Credit
-        // meter covers usage resources only, matching Vercel's Usage page rather than invoice total.
-        let usageServices = response.services.filter { $0.name != "Pro" }
-        let usageCost = usageServices.reduce(0.0) { $0 + $1.effectiveCost }
-        let billedCost = usageServices.reduce(0.0) { $0 + $1.billedCost }
-        let onDemand = billedCost < 0.005 ? 0 : billedCost
+        // Subscriptions (the Pro fee, Speed Insights Plus, seats) are listed as services too. The
+        // Included Credit meter covers usage resources only, matching Vercel's Usage page.
+        let usageServices = response.services.filter { $0.category == "usage" }
+        let usageCost = usageServices.reduce(0.0) { $0 + $1.cost }
+        // Credit use stops at the allocation; usage past it is billed on demand.
+        let allocated = credit?.allocated ?? proIncludedCredit
+        let creditUsed = credit?.used ?? min(usageCost, allocated)
+        let overage = usageCost - creditUsed
+        let onDemand = overage < 0.005 ? 0 : overage
         // The client queries the exact billing cycle, so the response's period end is the credit reset.
         guard let reset = OpenUsageISO8601.date(from: response.period.to) else {
             throw VercelUsageError.invalidResponse
         }
 
         var lines: [MetricLine] = [
-            .progress(label: "Included Credit", used: usageCost, limit: proIncludedCredit,
+            .progress(label: "Included Credit", used: creditUsed, limit: allocated,
                       format: .dollars, resetsAt: reset),
             .values(label: "Usage Credit", values: [.init(number: usageCost, kind: .dollars)]),
             .values(label: "On-Demand Charges", values: [.init(number: onDemand, kind: .dollars)])
         ]
-        let costs = Dictionary(uniqueKeysWithValues: usageServices.map { ($0.name, $0.effectiveCost) })
+        let costs = Dictionary(usageServices.map { ($0.name, $0.cost) }, uniquingKeysWith: +)
         for metric in resourceMetrics {
             guard let cost = costs[metric.name], cost > 0 else { continue }
             lines.append(.values(label: metric.name, values: [.init(number: cost, kind: .dollars)]))

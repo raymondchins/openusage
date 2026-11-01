@@ -41,9 +41,29 @@ enum ProviderCatalog {
         providers += [
             CodexProvider(),
             CursorProvider(),
+            AnthropicAPIProvider(
+                providerID: "anthropic-api-nalarx",
+                displayName: "Anthropic API · HERMES2",
+                environmentNames: ["ANTHROPIC_ADMIN_KEY_NALARX"],
+                monthlyLimit: 500
+            ),
+            // Personal Console org: needs an Admin key, which individual accounts can't create
+            // until the account is converted to an organization.
+            AnthropicAPIProvider(
+                providerID: "anthropic-api-hermes",
+                displayName: "Anthropic API · HERMES",
+                environmentNames: ["ANTHROPIC_ADMIN_KEY_HERMES"],
+                monthlyLimit: 200
+            ),
             AntigravityProvider(),
             CopilotProvider(defaults: defaults),
             CustomGatewayProvider(.deepseek),
+            CustomGatewayProvider(
+                .deepseek,
+                providerID: "deepseek-dev-nalar",
+                displayName: "DeepSeek · Dev Nalar",
+                environmentNames: ["DEV_NALAR_DEEPSEEK_API_KEY"]
+            ),
             DevinProvider(),
             GrokProvider(),
             CustomGatewayProvider(.kenari),
@@ -52,7 +72,9 @@ enum ProviderCatalog {
                 .netra,
                 providerID: "netra-dev-nalar",
                 displayName: "Netra Runtime · Dev Nalar",
-                environmentNames: ["DEV_NALAR_NETRARUNTIME_API_KEY"]
+                environmentNames: ["DEV_NALAR_NETRARUNTIME_API_KEY"],
+                // Thousands of requests a day: the ledger can't be paged per refresh, so balance only.
+                tracksUsageHistory: false
             ),
             OllamaProvider(),
             OpenCodeProvider(),
