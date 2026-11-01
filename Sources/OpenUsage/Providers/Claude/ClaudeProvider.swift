@@ -33,6 +33,30 @@ final class ClaudeProvider: ProviderRuntime {
     private var lastGoodUsage: ClaudeMappedUsage?
     private var rateLimitedUntil: Date?
     private static let rateLimitCooldown: TimeInterval = 5 * 60
+    /// The account-stamped snapshot painted from the launch cache (see `adoptLaunchSnapshot`). Held in
+    /// memory only, so the first 429 after a relaunch can keep the painted limits instead of a bare badge.
+    /// A successful live fetch discards it; only a login verified against the card's account consumes it.
+    private var pendingLaunchSnapshot: ProviderSnapshot?
+    var resetGrantsCheck: ClaudeResetGrantsCheck?
+    /// Bumped by each claim, so a grants read that started before it can't cache pre-claim grants.
+    var resetClaimEpoch = 0
+    /// The last claim whose answer never arrived, kept so a retry of that grant reuses its request id.
+    var unsettledResetClaim: (grantID: String, requestID: String)?
+
+    /// The plan Anthropic's profile endpoint reports for the current access token. Claude Code stamps
+    /// `subscriptionType` / `rateLimitTier` into the login at sign-in and never updates them (a token refresh
+    /// only rotates the tokens), so after a Max 5x → 20x upgrade the stored plan stays "Max 5x" until the
+    /// user re-logs in (issue #1258). The profile is the live source. `/api/oauth/usage` rate-limits
+    /// aggressively, so the lookup runs at most once per access token — including a failed attempt, which
+    /// keeps the stored plan until the token rotates — and reuses the identity-verification profile when
+    /// that already ran, so multi-account cards make no extra request at all.
+    private struct LivePlan {
+        var accessTokenFingerprint: Data
+        /// `nil` when the lookup failed or the profile carried no organization; the stored plan is shown.
+        var plan: String?
+        var organizationUUID: String?
+    }
+    private var livePlan: LivePlan?
 
     init(
         provider: Provider = ClaudeProvider.makeProvider(),
@@ -64,6 +88,10 @@ final class ClaudeProvider: ProviderRuntime {
                 .exportingLimit("sonnet", unit: "percent"),
             .boundedDollars(id: "\(provider.id).extra", provider: provider, title: "Extra Usage", metricLabel: "Extra usage spent", limit: 100, valueWord: "spent")
                 .exportingLimit("extraUsage", unit: "usd", source: .progressOrValue(kind: .dollars)),
+            // Anthropic's one-off usage-limit reset grants (`cedar_ember`), shown read-only in the same
+            // resets popover as Codex. Seeded On Demand and unpinned in `DefaultLayout`, like Codex's.
+            .values(id: "\(provider.id).rateLimitResets", provider: provider, title: "Rate Limit Resets", metricLabel: "Rate Limit Resets", traySuffix: "resets", showsResetExpiries: true)
+                .exportingLimit("rateLimitResets", kind: .balance, unit: "resets", source: .value(kind: .count, label: "available")),
             .usageTrend(provider: provider)
                 .exportingHistory(
                     scope: .machineLocal,
@@ -71,6 +99,10 @@ final class ClaudeProvider: ProviderRuntime {
                     sourceNote: "From your Claude usage history (estimated)"
                 )
         ] + WidgetDescriptor.spendTiles(provider: provider)
+    }
+
+    func adoptLaunchSnapshot(_ snapshot: ProviderSnapshot) {
+        pendingLaunchSnapshot = snapshot
     }
 
     func hasLocalCredentials() async -> Bool {
@@ -332,6 +364,7 @@ final class ClaudeProvider: ProviderRuntime {
             AppLog.info(LogTag.plugin("claude"), "rate-limited (cooldown active, serving \(lastGoodUsage == nil ? "badge" : "last-good usage"))")
             return rateLimitedSnapshot(credentials: state.oauth, retryAfterSeconds: Int(until.timeIntervalSince(now()).rounded(.up)))
         }
+        let claimEpoch = resetClaimEpoch
 
         if authStore.needsRefresh(state.oauth),
            let refreshToken = state.oauth.refreshToken,
@@ -347,9 +380,7 @@ final class ClaudeProvider: ProviderRuntime {
 
         var working = state
         defer { state = working }
-        var verificationResponse = try await verifyAccountIfNeeded(
-            accessToken: working.oauth.accessToken ?? ""
-        )
+        var verificationResponse = try await verifyAccountIfNeeded(credentials: working.oauth)
         let response = try await ProviderAuthRetry.fetch(
             token: working.oauth.accessToken ?? "",
             attempt: { accessToken in
@@ -362,6 +393,9 @@ final class ClaudeProvider: ProviderRuntime {
                 )
             },
             refreshAccessToken: {
+                if working.source == .swapVault {
+                    throw ClaudeAuthError.swapTokenExpired
+                }
                 if working.source == .desktop {
                     throw ClaudeAuthError.desktopTokenExpired
                 }
@@ -376,9 +410,8 @@ final class ClaudeProvider: ProviderRuntime {
                 if refreshed.persisted {
                     expectedGeneration = expectedGeneration.replacing(working)
                 }
-                verificationResponse = try await self.verifyAccountIfNeeded(
-                    accessToken: refreshed.accessToken
-                )
+                // `refreshAccessToken` already moved `working` onto the rotated token.
+                verificationResponse = try await self.verifyAccountIfNeeded(credentials: working.oauth)
                 return refreshed.accessToken
             },
             connectionFailed: ClaudeUsageError.connectionFailed,
@@ -386,39 +419,159 @@ final class ClaudeProvider: ProviderRuntime {
         )
 
         let forceDesktopGeneration = working.source == .desktop
-        let currentGeneration = await loadOffMainActor { [authStore] in
-            authStore.credentialGeneration(forceDesktopFallback: forceDesktopGeneration)
-        }
-        guard currentGeneration == expectedGeneration else { throw ClaudeAuthError.credentialsChanged }
+        try await checkCredentialGeneration(expectedGeneration, forceDesktopFallback: forceDesktopGeneration)
 
         // 429 can come back from either attempt; the helper hands both through unchanged. Start a cooldown
         // (respecting Retry-After) and serve the last-good usage rather than a bare badge.
         if response.statusCode == 429 {
             let retryAfterSeconds = ClaudeUsageMapper.parseRetryAfterSeconds(response, now: now())
             rateLimitedUntil = now().addingTimeInterval(TimeInterval(retryAfterSeconds ?? Int(Self.rateLimitCooldown)))
+            adoptPendingLaunchUsageIfVerified(credentials: working.oauth)
             AppLog.info(LogTag.plugin("claude"), "rate-limited (serving \(lastGoodUsage == nil ? "badge" : "last-good usage"))")
             return rateLimitedSnapshot(credentials: working.oauth, retryAfterSeconds: retryAfterSeconds)
         }
 
-        let mapped = try ClaudeUsageMapper.mapUsageResponse(response, credentials: working.oauth, now: now())
-        lastGoodUsage = mapped
-        rateLimitedUntil = nil
+        var mapped = try ClaudeUsageMapper.mapUsageResponse(response, credentials: working.oauth, now: now())
+        if let resetGrants = try await resetGrantsLine(
+            credentials: working.oauth, expectedGeneration: expectedGeneration,
+            forceDesktopFallback: forceDesktopGeneration
+        ) {
+            mapped.lines.append(resetGrants)
+        }
+        // Only after the usage call succeeded: the token is known-good, so a profile failure here is a
+        // label problem, never an auth signal, and it must not take the bars down with it.
+        if let plan = await resolveLivePlan(credentials: working.oauth) {
+            mapped.plan = plan
+        }
+        try await checkCredentialGeneration(expectedGeneration, forceDesktopFallback: forceDesktopGeneration)
+        // A claim that landed during this fetch makes these pre-claim meters; don't cache them over the
+        // post-claim refresh's.
+        if resetClaimEpoch == claimEpoch {
+            lastGoodUsage = mapped
+            rateLimitedUntil = nil
+        }
+        pendingLaunchSnapshot = nil
         return mapped
     }
 
-    private func verifyAccountIfNeeded(accessToken: String) async throws -> HTTPResponse? {
+    private func verifyAccountIfNeeded(credentials: ClaudeOAuth) async throws -> HTTPResponse? {
+        guard let identity = authStore.expectedIdentityKey,
+              let fingerprint = verificationFingerprint(credentials)
+        else { return nil }
+        let accessToken = credentials.accessToken ?? ""
+        guard verifiedCredentialFingerprint != fingerprint else { return nil }
+        switch try await usageClient.verifyAccount(
+            accessToken: accessToken, expectedIdentityKey: identity, config: authStore.oauthConfig()
+        ) {
+        case .failed(let response):
+            return response
+        case .verified(let profile):
+            verifiedCredentialFingerprint = fingerprint
+            // Record the plan right away so it also reaches a rate-limited badge when the usage call that
+            // follows 429s, and so the post-usage lookup below finds it and makes no request of its own.
+            rememberLivePlan(from: profile, credentials: credentials)
+            return nil
+        }
+    }
+
+    /// Account + organization identity bound to the access token; `nil` when the card has no complete
+    /// identity to verify against.
+    private func verificationFingerprint(_ credentials: ClaudeOAuth) -> Data? {
         guard let identity = authStore.expectedIdentityKey,
               identity.split(separator: "|").count == 2
         else { return nil }
-        let fingerprint = Data(SHA256.hash(data: Data("\(identity)\u{0}\(accessToken)".utf8)))
-        guard verifiedCredentialFingerprint != fingerprint else { return nil }
-        if let response = try await usageClient.verifyAccount(
-            accessToken: accessToken, expectedIdentityKey: identity, config: authStore.oauthConfig()
-        ) {
-            return response
+        let accessToken = credentials.accessToken ?? ""
+        return Data(SHA256.hash(data: Data("\(identity)\u{0}\(accessToken)".utf8)))
+    }
+
+    /// Seeds `lastGoodUsage` from the launch snapshot for a relaunch's first 429, but only for a login
+    /// this process verified against the card's account and organization. Local spend tiles and any
+    /// earlier rate-limit notice are left out (`snapshotWithLocalUsage` recomputes the tiles), and a
+    /// window whose reset has already passed is dropped rather than shown with its pre-reset value, as is
+    /// any reset grant whose deadline has passed.
+    private func adoptPendingLaunchUsageIfVerified(credentials: ClaudeOAuth) {
+        guard lastGoodUsage == nil,
+              let snapshot = pendingLaunchSnapshot,
+              let fingerprint = verificationFingerprint(credentials),
+              verifiedCredentialFingerprint == fingerprint
+        else { return }
+        pendingLaunchSnapshot = nil
+        let now = now()
+        let lines = snapshot.lines.compactMap { line -> MetricLine? in
+            guard ClaudeUsageMapper.liveLimitLabels.contains(line.label) else { return nil }
+            switch line {
+            case .progress(_, _, _, _, let resetsAt?, _, _) where resetsAt <= now:
+                return nil
+            default:
+                return ClaudeUsageMapper.droppingElapsedResetGrants(line, now: now)
+            }
         }
-        verifiedCredentialFingerprint = fingerprint
-        return nil
+        guard !lines.isEmpty else { return }
+        AppLog.info(LogTag.plugin("claude"), "rate-limited after launch; keeping cached limits")
+        lastGoodUsage = ClaudeMappedUsage(
+            plan: cachedLivePlan(for: credentials) ?? snapshot.plan
+                ?? ClaudeUsageMapper.formatPlan(
+                    subscriptionType: credentials.subscriptionType,
+                    rateLimitTier: credentials.rateLimitTier
+                ),
+            lines: lines
+        )
+    }
+
+    /// Live plan for the given login, fetching the profile at most once per access token.
+    private func resolveLivePlan(credentials: ClaudeOAuth) async -> String? {
+        if let cached = livePlan(for: credentials) {
+            return cached.plan
+        }
+        let profile: ClaudeAccountProfile
+        do {
+            let response = try await usageClient.fetchProfile(
+                accessToken: credentials.accessToken ?? "", config: authStore.oauthConfig()
+            )
+            profile = try ClaudeUsageClient.decodeProfile(response)
+        } catch {
+            // A cancelled refresh is not a verdict on the endpoint; let the next refresh try again.
+            guard !Task.isCancelled else { return nil }
+            AppLog.warn(LogTag.plugin("claude"), "live plan lookup failed; showing the stored plan until the token rotates: \(error.localizedDescription)")
+            livePlan = LivePlan(accessTokenFingerprint: Self.accessTokenFingerprint(credentials), plan: nil)
+            return nil
+        }
+        return rememberLivePlan(from: profile, credentials: credentials)
+    }
+
+    @discardableResult
+    private func rememberLivePlan(from profile: ClaudeAccountProfile, credentials: ClaudeOAuth) -> String? {
+        let plan = ClaudeUsageMapper.formatLivePlan(profile: profile, credentials: credentials)
+        if plan == nil {
+            AppLog.info(LogTag.plugin("claude"), "live profile carries no organization plan; showing the stored plan")
+        }
+        livePlan = LivePlan(
+            accessTokenFingerprint: Self.accessTokenFingerprint(credentials), plan: plan,
+            organizationUUID: profile.organization?.uuid
+        )
+        return plan
+    }
+
+    /// The organization the profile reported for this access token, without making a request.
+    func cachedOrganizationUUID(for credentials: ClaudeOAuth) -> String? {
+        livePlan(for: credentials)?.organizationUUID
+    }
+
+    /// Cached live plan for the login, without making a request (the rate-limited paths use this).
+    private func cachedLivePlan(for credentials: ClaudeOAuth) -> String? {
+        livePlan(for: credentials)?.plan
+    }
+
+    /// The profile answer cached for this exact access token.
+    private func livePlan(for credentials: ClaudeOAuth) -> LivePlan? {
+        guard let livePlan, livePlan.accessTokenFingerprint == Self.accessTokenFingerprint(credentials) else {
+            return nil
+        }
+        return livePlan
+    }
+
+    private static func accessTokenFingerprint(_ credentials: ClaudeOAuth) -> Data {
+        Data(SHA256.hash(data: Data((credentials.accessToken ?? "").utf8)))
     }
 
     /// Last-good usage with an appended staleness note when we have it; otherwise the plain rate-limited
@@ -427,7 +580,11 @@ final class ClaudeProvider: ProviderRuntime {
     /// ride along — `probe` appends those fresh after this returns.
     private func rateLimitedSnapshot(credentials: ClaudeOAuth, retryAfterSeconds: Int?) -> ClaudeMappedUsage {
         guard var mapped = lastGoodUsage else {
-            return ClaudeUsageMapper.rateLimitedUsage(credentials: credentials, retryAfterSeconds: retryAfterSeconds)
+            var mapped = ClaudeUsageMapper.rateLimitedUsage(credentials: credentials, retryAfterSeconds: retryAfterSeconds)
+            if let plan = cachedLivePlan(for: credentials) {
+                mapped.plan = plan
+            }
+            return mapped
         }
         mapped.lines.append(ClaudeUsageMapper.rateLimitedNote(retryAfterSeconds: retryAfterSeconds))
         mapped.warning = ClaudeUsageMapper.rateLimitedWarning(retryAfterSeconds: retryAfterSeconds)
@@ -436,6 +593,8 @@ final class ClaudeProvider: ProviderRuntime {
 
     /// Cache state belongs to the complete access + refresh credential pair. A login change therefore
     /// clears both last-good usage and cooldown, even when the two accounts share an access token.
+    /// The live plan is deliberately left alone: it is keyed by access token, and a card that probes a
+    /// rejected foreign login before its own one every refresh must not re-fetch the profile each time.
     private func activateLiveUsageCache(for credentials: ClaudeOAuth) {
         let fingerprint = Self.credentialFingerprint(credentials)
         guard cachedCredentialFingerprint != fingerprint else { return }
@@ -444,7 +603,22 @@ final class ClaudeProvider: ProviderRuntime {
         rateLimitedUntil = nil
     }
 
-    private static func credentialFingerprint(_ credentials: ClaudeOAuth) -> Data {
+    /// A claim changed which grants exist, so re-read them on the next refresh. Bumping the epoch stops
+    /// a read that started before the claim from caching its pre-claim answer.
+    func forgetGrantsAfterResetClaim() {
+        resetGrantsCheck = nil
+        resetClaimEpoch += 1
+    }
+
+    /// A claim changed the limits too, so also drop the last-good usage and any 429 cooldown. Otherwise
+    /// the post-claim refresh could serve pre-claim meters from cache.
+    func forgetUsageAfterResetClaim() {
+        forgetGrantsAfterResetClaim()
+        lastGoodUsage = nil
+        rateLimitedUntil = nil
+    }
+
+    static func credentialFingerprint(_ credentials: ClaudeOAuth) -> Data {
         let access = Data((credentials.accessToken ?? "").utf8)
         let refresh = Data((credentials.refreshToken ?? "").utf8)
         var pair = Data(SHA256.hash(data: access))
@@ -452,12 +626,12 @@ final class ClaudeProvider: ProviderRuntime {
         return Data(SHA256.hash(data: pair))
     }
 
-    private struct RefreshedAccess {
+    struct RefreshedAccess {
         var accessToken: String
         var persisted: Bool
     }
 
-    private func refreshAccessToken(
+    func refreshAccessToken(
         state: inout ClaudeCredentialState,
         refreshToken: String,
         expectedGeneration: ClaudeCredentialGeneration
@@ -509,6 +683,9 @@ final class ClaudeProvider: ProviderRuntime {
         }
         if cachedCredentialFingerprint == Self.credentialFingerprint(previousOAuth) {
             cachedCredentialFingerprint = Self.credentialFingerprint(state.oauth)
+        }
+        if resetGrantsCheck?.credentialFingerprint == Self.credentialFingerprint(previousOAuth) {
+            resetGrantsCheck?.credentialFingerprint = Self.credentialFingerprint(state.oauth)
         }
         AppLog.info(LogTag.auth("claude"), "token refresh ok (rotated)")
         return RefreshedAccess(accessToken: decoded.accessToken, persisted: persisted)

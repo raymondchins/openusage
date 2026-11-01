@@ -39,8 +39,10 @@ struct CustomizeProviderDetailView: View {
                         VercelReportSettingsView()
                     }
                 }
-                if providerID == "codex" {
-                    CodexPricingSection()
+                if ProviderAccountID.family(of: providerID) == "codex" {
+                    CodexPricingSection(providerIDs: container.registry.providers
+                        .map(\.id)
+                        .filter { ProviderAccountID.family(of: $0) == "codex" })
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -1,5 +1,458 @@
 # Changelog
 
+## v0.7.16
+
+> **A new OpenUsage is coming.** The next update removes spend and token tracking, with no transition period, and moves sign-in into the app. To keep these features, stay on this version. Details: [#1441](https://github.com/robinebers/openusage/issues/1441)
+
+### New Features
+- Add Antigravity Argon quota and pricing ([#1395](https://github.com/robinebers/openusage/pull/1395)) by @validatedev
+- Add a dashboard notice that the next version drops spend and token tracking by @robinebers
+
+### Bug Fixes
+- Move dashboard caret below expanded metrics ([#1382](https://github.com/robinebers/openusage/pull/1382)) by @robinebers
+- Read only the new lines of growing Claude and Codex logs ([#1383](https://github.com/robinebers/openusage/pull/1383)) by @robinebers
+- Find Claude and Codex accounts off the main thread at launch ([#1384](https://github.com/robinebers/openusage/pull/1384)) by @robinebers
+- Check each Codex log line for event markers in one pass ([#1390](https://github.com/robinebers/openusage/pull/1390)) by @robinebers
+- fix(antigravity): restore Gemini meters and plan badge from Cloud Code ([#1407](https://github.com/robinebers/openusage/pull/1407)) by @validatedev
+- fix(cursor): Enterprise badge + Extra Usage from usage-summary ([#1409](https://github.com/robinebers/openusage/pull/1409)) by @dariocurr
+- Coalesce refresh-end work (Runway #47, MIT) ([#1391](https://github.com/robinebers/openusage/pull/1391)) by @robinebers
+- Claim Claude usage-limit resets from the resets popover ([#1413](https://github.com/robinebers/openusage/pull/1413)) by @robinebers
+
+### Chores
+- chore(deps): bump github.com/posthog/posthog-ios from 3.90.2 to 3.92.0 ([#1406](https://github.com/robinebers/openusage/pull/1406)) by @app/dependabot
+- ci(release): skip already-uploaded dSYMs on stable promotions by @robinebers
+- docs: changelog for v0.7.15 by @robinebers
+- docs: changelog for v0.7.16-beta.1 by @robinebers
+
+---
+
+### Changelog
+**Full Changelog**: [v0.7.15...v0.7.16](https://github.com/robinebers/openusage/compare/v0.7.15...v0.7.16)
+
+- [05c7a87](https://github.com/robinebers/openusage/commit/05c7a87805d7f0d76cb5048fbe4c4caa4d2de784) Move dashboard caret below expanded metrics (#1382) by @robinebers
+- [5c9d9a7](https://github.com/robinebers/openusage/commit/5c9d9a7724933b58bf14c094d59a530af315b017) Read only the new lines of growing Claude and Codex logs (#1383) by @robinebers
+- [bae20d9](https://github.com/robinebers/openusage/commit/bae20d9ca7eb5aaab93cdae2673846d24ee5e8d2) Find Claude and Codex accounts off the main thread at launch (#1384) by @robinebers
+- [063eb06](https://github.com/robinebers/openusage/commit/063eb0661ca810905e3f981aaaaff95a7df2e66e) Add Antigravity Argon quota and pricing (#1395) by @validatedev
+- [3a2c9bb](https://github.com/robinebers/openusage/commit/3a2c9bb08a46590505362fded31116de0ae2e710) chore(deps): bump github.com/posthog/posthog-ios from 3.90.2 to 3.92.0 (#1406) by @app/dependabot
+- [f0039b2](https://github.com/robinebers/openusage/commit/f0039b270d1f4a3b5152fe3253fca53ac304240f) Check each Codex log line for event markers in one pass (#1390) by @robinebers
+- [9e6d362](https://github.com/robinebers/openusage/commit/9e6d36235263e3b06087be7cafc35395ebd8f5ba) fix(antigravity): restore Gemini meters and plan badge from Cloud Code (#1407) by @validatedev
+- [eab20cf](https://github.com/robinebers/openusage/commit/eab20cfda184b2743c9c9e3ad561abad92abb4f0) fix(cursor): Enterprise badge + Extra Usage from usage-summary (#1409) by @dariocurr
+- [bfb0fbb](https://github.com/robinebers/openusage/commit/bfb0fbbf2acad3d0ae2b3d36f2266f35debddb7c) Coalesce refresh-end work (Runway #47, MIT) (#1391) by @robinebers
+- [a7953bf](https://github.com/robinebers/openusage/commit/a7953bf71ff0cd68680b2c553be5a6d7beb80c09) Claim Claude usage-limit resets from the resets popover (#1413) by @robinebers
+- [a9b2625](https://github.com/robinebers/openusage/commit/a9b26251d49d31e6663ab6ac351bffde2a37e7fc) docs: changelog for v0.7.15 by @robinebers
+- [c9afc90](https://github.com/robinebers/openusage/commit/c9afc904ab487914150ccb77c8e837c177de9975) docs: changelog for v0.7.16-beta.1 by @robinebers
+- [26132ff](https://github.com/robinebers/openusage/commit/26132ff48dd78eb2c4a9498e40424e6365f99fec) ci(release): skip already-uploaded dSYMs on stable promotions by @robinebers
+- [ad09121](https://github.com/robinebers/openusage/commit/ad091211563e2db0ae27825bdbd84bd6bab70128) Add a dashboard notice that the next version drops spend and token tracking by @robinebers
+
+## v0.7.16-beta.1
+
+### New Features
+- Add Antigravity Argon quota and pricing ([#1395](https://github.com/robinebers/openusage/pull/1395)) by @validatedev
+
+### Bug Fixes
+- Move dashboard caret below expanded metrics ([#1382](https://github.com/robinebers/openusage/pull/1382)) by @robinebers
+- Read only the new lines of growing Claude and Codex logs ([#1383](https://github.com/robinebers/openusage/pull/1383)) by @robinebers
+- Find Claude and Codex accounts off the main thread at launch ([#1384](https://github.com/robinebers/openusage/pull/1384)) by @robinebers
+- Check each Codex log line for event markers in one pass ([#1390](https://github.com/robinebers/openusage/pull/1390)) by @robinebers
+- fix(antigravity): restore Gemini meters and plan badge from Cloud Code ([#1407](https://github.com/robinebers/openusage/pull/1407)) by @validatedev
+- fix(cursor): Enterprise badge + Extra Usage from usage-summary ([#1409](https://github.com/robinebers/openusage/pull/1409)) by @dariocurr
+- Coalesce refresh-end work (Runway #47, MIT) ([#1391](https://github.com/robinebers/openusage/pull/1391)) by @robinebers
+- Claim Claude usage-limit resets from the resets popover ([#1413](https://github.com/robinebers/openusage/pull/1413)) by @robinebers
+
+### Chores
+- chore(deps): bump github.com/posthog/posthog-ios from 3.90.2 to 3.92.0 ([#1406](https://github.com/robinebers/openusage/pull/1406)) by @app/dependabot
+- docs: changelog for v0.7.15 by @robinebers
+
+---
+
+### Changelog
+**Full Changelog**: [v0.7.15...v0.7.16-beta.1](https://github.com/robinebers/openusage/compare/v0.7.15...v0.7.16-beta.1)
+
+- [05c7a87](https://github.com/robinebers/openusage/commit/05c7a87805d7f0d76cb5048fbe4c4caa4d2de784) Move dashboard caret below expanded metrics (#1382) by @robinebers
+- [5c9d9a7](https://github.com/robinebers/openusage/commit/5c9d9a7724933b58bf14c094d59a530af315b017) Read only the new lines of growing Claude and Codex logs (#1383) by @robinebers
+- [bae20d9](https://github.com/robinebers/openusage/commit/bae20d9ca7eb5aaab93cdae2673846d24ee5e8d2) Find Claude and Codex accounts off the main thread at launch (#1384) by @robinebers
+- [063eb06](https://github.com/robinebers/openusage/commit/063eb0661ca810905e3f981aaaaff95a7df2e66e) Add Antigravity Argon quota and pricing (#1395) by @validatedev
+- [3a2c9bb](https://github.com/robinebers/openusage/commit/3a2c9bb08a46590505362fded31116de0ae2e710) chore(deps): bump github.com/posthog/posthog-ios from 3.90.2 to 3.92.0 (#1406) by @app/dependabot
+- [f0039b2](https://github.com/robinebers/openusage/commit/f0039b270d1f4a3b5152fe3253fca53ac304240f) Check each Codex log line for event markers in one pass (#1390) by @robinebers
+- [9e6d362](https://github.com/robinebers/openusage/commit/9e6d36235263e3b06087be7cafc35395ebd8f5ba) fix(antigravity): restore Gemini meters and plan badge from Cloud Code (#1407) by @validatedev
+- [eab20cf](https://github.com/robinebers/openusage/commit/eab20cfda184b2743c9c9e3ad561abad92abb4f0) fix(cursor): Enterprise badge + Extra Usage from usage-summary (#1409) by @dariocurr
+- [bfb0fbb](https://github.com/robinebers/openusage/commit/bfb0fbbf2acad3d0ae2b3d36f2266f35debddb7c) Coalesce refresh-end work (Runway #47, MIT) (#1391) by @robinebers
+- [a7953bf](https://github.com/robinebers/openusage/commit/a7953bf71ff0cd68680b2c553be5a6d7beb80c09) Claim Claude usage-limit resets from the resets popover (#1413) by @robinebers
+- [a9b2625](https://github.com/robinebers/openusage/commit/a9b26251d49d31e6663ab6ac351bffde2a37e7fc) docs: changelog for v0.7.15 by @robinebers
+
+## v0.7.15
+
+### New Features
+- Add a first-launch welcome screen that asks only after you pick providers ([#1380](https://github.com/robinebers/openusage/pull/1380)) by @robinebers
+
+### Bug Fixes
+- fix(codex): point the Dashboard link at chatgpt.com/settings/usage ([#1364](https://github.com/robinebers/openusage/pull/1364)) by @robinebers
+- fix(cursor): fetch spend history day by day and keep finished days per account ([#1373](https://github.com/robinebers/openusage/pull/1373)) by @robinebers
+- fix(pricing): accept -n shorthand for Gemini none effort variant ([#1371](https://github.com/robinebers/openusage/pull/1371)) by @validatedev
+- fix(ollama): read credits and limits from /api/balance ([#1368](https://github.com/robinebers/openusage/pull/1368)) by @robinebers
+- fix(opencode): keep reading auth.json on OpenCode 1 databases ([#1365](https://github.com/robinebers/openusage/pull/1365)) by @robinebers
+- fix(codex): make auto-review free from October 6 ([#1354](https://github.com/robinebers/openusage/pull/1354)) by @validatedev
+- fix(claude): check reset grants hourly instead of on every refresh ([#1367](https://github.com/robinebers/openusage/pull/1367)) by @robinebers
+- Fix persistent Keychain authorization prompts ([#1372](https://github.com/robinebers/openusage/pull/1372)) by @robinebers
+- fix(keychain): stop repeat Keychain popups and keep Always Allow ([#1379](https://github.com/robinebers/openusage/pull/1379)) by @robinebers
+
+### Chores
+- chore(deps): bump github.com/posthog/posthog-ios from 3.85.3 to 3.90.2 ([#1374](https://github.com/robinebers/openusage/pull/1374)) by @app/dependabot
+- docs: changelog for v0.7.15-beta.1 by @robinebers
+
+---
+
+### Changelog
+**Full Changelog**: [v0.7.14...v0.7.15](https://github.com/robinebers/openusage/compare/v0.7.14...v0.7.15)
+
+- [1c37176](https://github.com/robinebers/openusage/commit/1c37176762ff343810061af6fb965e6d9bf56659) fix(codex): point the Dashboard link at chatgpt.com/settings/usage (#1364) by @robinebers
+- [dc877ff](https://github.com/robinebers/openusage/commit/dc877fff18c95398121268a23b2447f7352eff04) chore(deps): bump github.com/posthog/posthog-ios from 3.85.3 to 3.90.2 (#1374) by @app/dependabot
+- [93e5897](https://github.com/robinebers/openusage/commit/93e5897bb0c1e3149ad4a3d4d999efbd743dff8c) fix(cursor): fetch spend history day by day and keep finished days per account (#1373) by @robinebers
+- [2fd740a](https://github.com/robinebers/openusage/commit/2fd740a79ec3cc5878975f790c8772c776b81d5d) fix(pricing): accept -n shorthand for Gemini none effort variant (#1371) by @validatedev
+- [677d886](https://github.com/robinebers/openusage/commit/677d886eb7482697db942422f01987ba0d8a8ded) fix(ollama): read credits and limits from /api/balance (#1368) by @robinebers
+- [34474ec](https://github.com/robinebers/openusage/commit/34474ec1eb90c31bdc0645cb0d8aad585f568daa) fix(opencode): keep reading auth.json on OpenCode 1 databases (#1365) by @robinebers
+- [b5a6e56](https://github.com/robinebers/openusage/commit/b5a6e56e5fd5c61360807227c2ea071a6ab2534a) fix(codex): make auto-review free from October 6 (#1354) by @validatedev
+- [60a379b](https://github.com/robinebers/openusage/commit/60a379b9546c05a9055930baf819c61324132274) fix(claude): check reset grants hourly instead of on every refresh (#1367) by @robinebers
+- [bb7de17](https://github.com/robinebers/openusage/commit/bb7de176def23a99bbdcaabe1ac7269f18c738be) Fix persistent Keychain authorization prompts (#1372) by @robinebers
+- [e87490a](https://github.com/robinebers/openusage/commit/e87490a8c483bb0ff397773936852d23e359a5fd) fix(keychain): stop repeat Keychain popups and keep Always Allow (#1379) by @robinebers
+- [5163dad](https://github.com/robinebers/openusage/commit/5163dad0c07d2982a2f9e808105ea6fb763c2c86) Add a first-launch welcome screen that asks only after you pick providers (#1380) by @robinebers
+- [66aada2](https://github.com/robinebers/openusage/commit/66aada23bfbac5c5988617fdd6a0f8edbe106764) docs: changelog for v0.7.15-beta.1 by @robinebers
+
+## v0.7.15-beta.1
+
+### New Features
+- Add a first-launch welcome screen that asks only after you pick providers ([#1380](https://github.com/robinebers/openusage/pull/1380)) by @robinebers
+
+### Bug Fixes
+- fix(codex): point the Dashboard link at chatgpt.com/settings/usage ([#1364](https://github.com/robinebers/openusage/pull/1364)) by @robinebers
+- fix(cursor): fetch spend history day by day and keep finished days per account ([#1373](https://github.com/robinebers/openusage/pull/1373)) by @robinebers
+- fix(pricing): accept -n shorthand for Gemini none effort variant ([#1371](https://github.com/robinebers/openusage/pull/1371)) by @validatedev
+- fix(ollama): read credits and limits from /api/balance ([#1368](https://github.com/robinebers/openusage/pull/1368)) by @robinebers
+- fix(opencode): keep reading auth.json on OpenCode 1 databases ([#1365](https://github.com/robinebers/openusage/pull/1365)) by @robinebers
+- fix(codex): make auto-review free from October 6 ([#1354](https://github.com/robinebers/openusage/pull/1354)) by @validatedev
+- fix(claude): check reset grants hourly instead of on every refresh ([#1367](https://github.com/robinebers/openusage/pull/1367)) by @robinebers
+- Fix persistent Keychain authorization prompts ([#1372](https://github.com/robinebers/openusage/pull/1372)) by @robinebers
+- fix(keychain): stop repeat Keychain popups and keep Always Allow ([#1379](https://github.com/robinebers/openusage/pull/1379)) by @robinebers
+
+### Chores
+- chore(deps): bump github.com/posthog/posthog-ios from 3.85.3 to 3.90.2 ([#1374](https://github.com/robinebers/openusage/pull/1374)) by @app/dependabot
+
+---
+
+### Changelog
+**Full Changelog**: [v0.7.14...v0.7.15-beta.1](https://github.com/robinebers/openusage/compare/v0.7.14...v0.7.15-beta.1)
+
+- [1c37176](https://github.com/robinebers/openusage/commit/1c37176762ff343810061af6fb965e6d9bf56659) fix(codex): point the Dashboard link at chatgpt.com/settings/usage (#1364) by @robinebers
+- [dc877ff](https://github.com/robinebers/openusage/commit/dc877fff18c95398121268a23b2447f7352eff04) chore(deps): bump github.com/posthog/posthog-ios from 3.85.3 to 3.90.2 (#1374) by @app/dependabot
+- [93e5897](https://github.com/robinebers/openusage/commit/93e5897bb0c1e3149ad4a3d4d999efbd743dff8c) fix(cursor): fetch spend history day by day and keep finished days per account (#1373) by @robinebers
+- [2fd740a](https://github.com/robinebers/openusage/commit/2fd740a79ec3cc5878975f790c8772c776b81d5d) fix(pricing): accept -n shorthand for Gemini none effort variant (#1371) by @validatedev
+- [677d886](https://github.com/robinebers/openusage/commit/677d886eb7482697db942422f01987ba0d8a8ded) fix(ollama): read credits and limits from /api/balance (#1368) by @robinebers
+- [34474ec](https://github.com/robinebers/openusage/commit/34474ec1eb90c31bdc0645cb0d8aad585f568daa) fix(opencode): keep reading auth.json on OpenCode 1 databases (#1365) by @robinebers
+- [b5a6e56](https://github.com/robinebers/openusage/commit/b5a6e56e5fd5c61360807227c2ea071a6ab2534a) fix(codex): make auto-review free from October 6 (#1354) by @validatedev
+- [60a379b](https://github.com/robinebers/openusage/commit/60a379b9546c05a9055930baf819c61324132274) fix(claude): check reset grants hourly instead of on every refresh (#1367) by @robinebers
+- [bb7de17](https://github.com/robinebers/openusage/commit/bb7de176def23a99bbdcaabe1ac7269f18c738be) Fix persistent Keychain authorization prompts (#1372) by @robinebers
+- [e87490a](https://github.com/robinebers/openusage/commit/e87490a8c483bb0ff397773936852d23e359a5fd) fix(keychain): stop repeat Keychain popups and keep Always Allow (#1379) by @robinebers
+- [5163dad](https://github.com/robinebers/openusage/commit/5163dad0c07d2982a2f9e808105ea6fb763c2c86) Add a first-launch welcome screen that asks only after you pick providers (#1380) by @robinebers
+
+## v0.7.14
+
+### New Features
+- Refresh and save tokens for independent Codex homes (#1322) by @robinebers.
+- Add Report an Issue to the Options menu (#1343) by @robinebers.
+
+### Bug Fixes
+- Keep the panel’s top edge steady during height animations (#1345) by @kennnyq.
+- Preserve each screen’s header and footer during navigation (#1346) by @kennnyq.
+- Restore Codex local spending for multiple accounts (#1349) by @robinebers.
+- Show OpenCode session reset countdowns below 1% usage by @hasan007-sudo.
+- Prefer structured Cursor team usage pools (#1337) by @robinebers.
+- Keep slow Codex history scans from blocking live quota (#1338) by @robinebers.
+- Update Codex plan names and preserve header labels (#1332) by @validatedev.
+
+### Chores
+- Update PostHog to 3.85.3 (#1347) by @app/dependabot.
+- Record the beta changelog by @robinebers.
+
+**Full Changelog**:
+https://github.com/robinebers/openusage/compare/v0.7.13...v0.7.14
+
+## v0.7.14-beta.1
+
+### New Features
+- feat(codex): refresh and persist tokens for independent Codex homes on account cards ([#1322](https://github.com/robinebers/openusage/pull/1322)) by @robinebers
+- feat: add Report an Issue to the Options menu ([#1343](https://github.com/robinebers/openusage/pull/1343)) by @robinebers
+
+### Bug Fixes
+- fix: keep the menu-bar panel's top edge still while its height animates ([#1345](https://github.com/robinebers/openusage/pull/1345)) by @kennnyq
+- fix: keep each screen's own header and footer while switching screens ([#1346](https://github.com/robinebers/openusage/pull/1346)) by @kennnyq
+- fix(codex): bring back local spend by counting each folder for the account signed in there ([#1349](https://github.com/robinebers/openusage/pull/1349)) by @robinebers
+- fix(opencode): show Session reset countdown for sub-1% sessions by @hasan007-sudo
+- fix(cursor): prefer structured team usage pools over legacy dollars ([#1337](https://github.com/robinebers/openusage/pull/1337)) by @robinebers
+- fix(codex): retain slow history scans without blocking live quota ([#1338](https://github.com/robinebers/openusage/pull/1338)) by @robinebers
+- fix(codex): update plan names and keep header labels visible ([#1332](https://github.com/robinebers/openusage/pull/1332)) by @validatedev
+
+### Chores
+- chore(deps): bump github.com/posthog/posthog-ios from 3.81.0 to 3.85.3 ([#1347](https://github.com/robinebers/openusage/pull/1347)) by @app/dependabot
+
+---
+
+### Changelog
+**Full Changelog**: [v0.7.13...v0.7.14-beta.1](https://github.com/robinebers/openusage/compare/v0.7.13...v0.7.14-beta.1)
+
+- [a345b82](https://github.com/robinebers/openusage/commit/a345b823f5b2dff96033f3ac57875286d7d9ade7) feat(codex): refresh and persist tokens for independent Codex homes on account cards (#1322) by @robinebers
+- [e86a9a6](https://github.com/robinebers/openusage/commit/e86a9a6e7f2ab7456e796ac79b2a641d1cca54f9) fix: keep the menu-bar panel's top edge still while its height animates (#1345) by @kennnyq
+- [ed6e853](https://github.com/robinebers/openusage/commit/ed6e85343b5082b19f7b96cc8b7c17b2980f3f8b) fix: keep each screen's own header and footer while switching screens (#1346) by @kennnyq
+- [f36eb73](https://github.com/robinebers/openusage/commit/f36eb73312a37d8edb8dd3719334087554748347) chore(deps): bump github.com/posthog/posthog-ios from 3.81.0 to 3.85.3 (#1347) by @app/dependabot
+- [a69d93a](https://github.com/robinebers/openusage/commit/a69d93ae4b7b8ac6ee867c23dd63ade9b9487c34) fix(codex): bring back local spend by counting each folder for the account signed in there (#1349) by @robinebers
+- [ae49de0](https://github.com/robinebers/openusage/commit/ae49de04a2b7fc1b3cc334fcc1009276c46d82ad) feat: add Report an Issue to the Options menu (#1343) by @robinebers
+- [062fb5e](https://github.com/robinebers/openusage/commit/062fb5ec9ac1c0188e32072e438a91d972c07d5c) fix(opencode): show Session reset countdown for sub-1% sessions by @hasan007-sudo
+- [8b31af7](https://github.com/robinebers/openusage/commit/8b31af78820d880a3a177e24607394a61c923a71) fix(cursor): prefer structured team usage pools over legacy dollars (#1337) by @robinebers
+- [0600610](https://github.com/robinebers/openusage/commit/0600610c20284350d82f44ff46d6484f5e60010e) fix(codex): retain slow history scans without blocking live quota (#1338) by @robinebers
+- [aeceecc](https://github.com/robinebers/openusage/commit/aeceecc6d79fb11ee47f103def6be86ee77cab05) fix(codex): update plan names and keep header labels visible (#1332) by @validatedev
+
+## v0.7.13
+
+### New Features
+- feat(codex): one card per account across Codex homes and pi logins (read-only) ([#1321](https://github.com/robinebers/openusage/pull/1321)) by @robinebers
+- feat(codex): price Ultrafast and GPT-6 Sol models ([#1327](https://github.com/robinebers/openusage/pull/1327)) by @robinebers
+- feat(pricing): price Cursor grok-bot-cua as Grok 4.7 ([#1329](https://github.com/robinebers/openusage/pull/1329)) by @robinebers
+- feat(pricing): price Claude Sonnet 5.5 by @robinebers
+- feat(claude): show usage-limit reset grants in a Rate Limit Resets row ([#1290](https://github.com/robinebers/openusage/pull/1290)) by @robinebers
+- feat(pricing): price Cursor Grok 4.7 in the supplement ([#1286](https://github.com/robinebers/openusage/pull/1286)) by @robinebers
+- Add `pullfrog.yml` workflow by @robinebers
+- Add Codex Swap account support ([#1264](https://github.com/robinebers/openusage/pull/1264)) by @maddada
+
+### Bug Fixes
+- fix(settings): shorten the analytics toggle label and caption ([#1328](https://github.com/robinebers/openusage/pull/1328)) by @robinebers
+- fix(codex): keep tier on tierless settings records and price Ultrafast -fast slugs at 6x ([#1331](https://github.com/robinebers/openusage/pull/1331)) by @robinebers
+- fix(settings): rename update toggle to Check Automatically ([#1330](https://github.com/robinebers/openusage/pull/1330)) by @robinebers
+- fix(claude): keep verified launch-cached limits on the first 429 after relaunch ([#1325](https://github.com/robinebers/openusage/pull/1325)) by @robinebers
+- fix(cursor): bound usage CSV export to a 20s deadline ([#1324](https://github.com/robinebers/openusage/pull/1324)) by @robinebers
+- fix: tolerate glued shell banners and recalculate pricing for every Codex card ([#1320](https://github.com/robinebers/openusage/pull/1320)) by @robinebers
+- fix(grok): keep local spend when team billing returns 412 ([#1272](https://github.com/robinebers/openusage/pull/1272)) by @slycrel
+- fix(opencode): read OpenCode 2 usage and Go credentials ([#1323](https://github.com/robinebers/openusage/pull/1323)) by @robinebers
+- fix(ollama): warn when the plan response can't be read ([#1300](https://github.com/robinebers/openusage/pull/1300)) by @tduarte
+- fix(claude): preserve complete credential document during rotation ([#1316](https://github.com/robinebers/openusage/pull/1316)) by @robinebers
+- fix(codex): scope Keychain reads and rotation writes to CLI account ([#1317](https://github.com/robinebers/openusage/pull/1317)) by @robinebers
+- fix(process): isolate each pipe drain from the shared utility pool ([#1318](https://github.com/robinebers/openusage/pull/1318)) by @robinebers
+- fix(claude): count terminal sessions when multiple accounts are known ([#1299](https://github.com/robinebers/openusage/pull/1299)) by @robinebers
+- fix(codex): attribute OpenCode 2 ChatGPT OAuth usage ([#1284](https://github.com/robinebers/openusage/pull/1284)) by @validatedev
+- fix(ollama): display monthly cloud usage limit ([#1270](https://github.com/robinebers/openusage/pull/1270)) by @robinebers
+
+### Chores
+- docs: changelog for v0.7.13-beta.3 by @robinebers
+- chore(deps): bump actions/checkout from 6 to 7 ([#1307](https://github.com/robinebers/openusage/pull/1307)) by @app/dependabot
+- chore(deps): bump github.com/posthog/posthog-ios from 3.76.0 to 3.81.0 ([#1308](https://github.com/robinebers/openusage/pull/1308)) by @app/dependabot
+- docs: changelog for v0.7.13-beta.2 by @robinebers
+- chore(deps): bump github.com/sindresorhus/keyboardshortcuts ([#1281](https://github.com/robinebers/openusage/pull/1281)) by @app/dependabot
+- chore(deps): bump github.com/posthog/posthog-ios from 3.72.0 to 3.76.0 ([#1282](https://github.com/robinebers/openusage/pull/1282)) by @app/dependabot
+- chore(deps): bump github.com/sparkle-project/sparkle ([#1283](https://github.com/robinebers/openusage/pull/1283)) by @app/dependabot
+- docs: changelog for v0.7.13-beta.1 by @robinebers
+- docs: changelog for v0.7.12 by @robinebers
+- test: isolate Codex local-spend test from real pi/OpenCode history ([#1271](https://github.com/robinebers/openusage/pull/1271)) by @manelpb
+- chore(deps): bump github.com/posthog/posthog-ios from 3.71.0 to 3.72.0 ([#1249](https://github.com/robinebers/openusage/pull/1249)) by @app/dependabot
+
+### Known Limitations
+- Codex multi-account cards read existing credentials. Renew expired credentials in Codex or pi before refreshing OpenUsage.
+- With multiple Codex accounts and opt-in iCloud history sync, an inherited history-attribution edge case can show incorrect spending totals.
+
+---
+
+### Changelog
+**Full Changelog**: [v0.7.12...v0.7.13](https://github.com/robinebers/openusage/compare/v0.7.12...v0.7.13)
+
+- [ab3e87b](https://github.com/robinebers/openusage/commit/ab3e87bbb7c3e91205d64ef5be4baadc20d09c67) docs: changelog for v0.7.13-beta.3 by @robinebers
+- [ca3d724](https://github.com/robinebers/openusage/commit/ca3d7246214a221517544e62fc03bd3ca6e91101) fix(settings): shorten the analytics toggle label and caption (#1328) by @robinebers
+- [c975fdf](https://github.com/robinebers/openusage/commit/c975fdf329da41136092c43fe8cffe7dad04aa9c) fix(codex): keep tier on tierless settings records and price Ultrafast -fast slugs at 6x (#1331) by @robinebers
+- [69f9c8a](https://github.com/robinebers/openusage/commit/69f9c8a8e7f56f2402a363c2ef22328c7e2104d7) fix(settings): rename update toggle to Check Automatically (#1330) by @robinebers
+- [5d18be4](https://github.com/robinebers/openusage/commit/5d18be41c91dc3f1610a2ae80efadf4b05487ce3) feat(codex): one card per account across Codex homes and pi logins (read-only) (#1321) by @robinebers
+- [cd7cb6a](https://github.com/robinebers/openusage/commit/cd7cb6af908c2ea460514a0c891979d3eff8c84b) feat(codex): price Ultrafast and GPT-6 Sol models (#1327) by @robinebers
+- [b78a80a](https://github.com/robinebers/openusage/commit/b78a80a5160d54ce5278c856b9977b22f99151cd) feat(pricing): price Cursor grok-bot-cua as Grok 4.7 (#1329) by @robinebers
+- [e2b3f2b](https://github.com/robinebers/openusage/commit/e2b3f2bca0055fff591da227c81d48b2dcaa7f25) fix(claude): keep verified launch-cached limits on the first 429 after relaunch (#1325) by @robinebers
+- [f647345](https://github.com/robinebers/openusage/commit/f64734526de00359c04264764931a4f8bfb42a7f) fix(cursor): bound usage CSV export to a 20s deadline (#1324) by @robinebers
+- [7ea6704](https://github.com/robinebers/openusage/commit/7ea6704e1a184e70c832fc192e2a2c807029b3e3) fix: tolerate glued shell banners and recalculate pricing for every Codex card (#1320) by @robinebers
+- [37f9a21](https://github.com/robinebers/openusage/commit/37f9a2194bd5fa70e5ef4d0028d6e59e898571b8) fix(grok): keep local spend when team billing returns 412 (#1272) by @slycrel
+- [a704506](https://github.com/robinebers/openusage/commit/a704506b2570caa47a38471b0051a8a5f2060257) fix(opencode): read OpenCode 2 usage and Go credentials (#1323) by @robinebers
+- [3a6c659](https://github.com/robinebers/openusage/commit/3a6c6597dd62107e38ea551a2813831f6c3707d1) fix(ollama): warn when the plan response can't be read (#1300) by @tduarte
+- [5ef8405](https://github.com/robinebers/openusage/commit/5ef840538266af4cf33e924c60bd5ff3662eda7f) chore(deps): bump actions/checkout from 6 to 7 (#1307) by @app/dependabot
+- [7a63ded](https://github.com/robinebers/openusage/commit/7a63dede00e1bb81656fe54c87b1bf7d19ae3ffa) chore(deps): bump github.com/posthog/posthog-ios from 3.76.0 to 3.81.0 (#1308) by @app/dependabot
+- [c92ab6a](https://github.com/robinebers/openusage/commit/c92ab6ad405995e975eaf8e57f427c5d21667914) fix(claude): preserve complete credential document during rotation (#1316) by @robinebers
+- [85c94b4](https://github.com/robinebers/openusage/commit/85c94b42459e74ab1d75937cfd2b1f0800f47db2) fix(codex): scope Keychain reads and rotation writes to CLI account (#1317) by @robinebers
+- [4490145](https://github.com/robinebers/openusage/commit/4490145103381a65e3029309c7ba21de12069924) fix(process): isolate each pipe drain from the shared utility pool (#1318) by @robinebers
+- [2d2eabe](https://github.com/robinebers/openusage/commit/2d2eabe5e2764db9eff5ecf4dc7952443787659f) feat(pricing): price Claude Sonnet 5.5 by @robinebers
+- [4ce7887](https://github.com/robinebers/openusage/commit/4ce788775e0cb3ec779d353b2ac9f9d7e8765bb4) fix(claude): count terminal sessions when multiple accounts are known (#1299) by @robinebers
+- [f762ec5](https://github.com/robinebers/openusage/commit/f762ec5b359874d56d943a123e07844fe502ba84) docs: changelog for v0.7.13-beta.2 by @robinebers
+- [333401f](https://github.com/robinebers/openusage/commit/333401fa75748b649cc3f657e9e6d8b6044197b3) fix(codex): attribute OpenCode 2 ChatGPT OAuth usage (#1284) by @validatedev
+- [939f41c](https://github.com/robinebers/openusage/commit/939f41cda6612d016851e3befa7a11b3c983e095) fix(ollama): display monthly cloud usage limit (#1270) by @robinebers
+- [0018945](https://github.com/robinebers/openusage/commit/00189454816cc3d815a166fa1369d6fe67dd2405) feat(claude): show usage-limit reset grants in a Rate Limit Resets row (#1290) by @robinebers
+- [16fed0f](https://github.com/robinebers/openusage/commit/16fed0fa0226d30354e7f0818fddbcd83cabaa33) feat(pricing): price Cursor Grok 4.7 in the supplement (#1286) by @robinebers
+- [7caf4ca](https://github.com/robinebers/openusage/commit/7caf4caab4970701ccaeae3798a71e9995847001) chore(deps): bump github.com/sindresorhus/keyboardshortcuts (#1281) by @app/dependabot
+- [3db68ec](https://github.com/robinebers/openusage/commit/3db68ecde535f0792e974060852472986208d03c) chore(deps): bump github.com/posthog/posthog-ios from 3.72.0 to 3.76.0 (#1282) by @app/dependabot
+- [3a2ef2a](https://github.com/robinebers/openusage/commit/3a2ef2a41e547a2ab676561b82ea0258891d310c) chore(deps): bump github.com/sparkle-project/sparkle (#1283) by @app/dependabot
+- [3a5d167](https://github.com/robinebers/openusage/commit/3a5d1672830c536be39e0430aee28539acf65d06) Add `pullfrog.yml` workflow by @robinebers
+- [519431b](https://github.com/robinebers/openusage/commit/519431b1345d9d6e2bffc7c12362eb4431a72e9b) docs: changelog for v0.7.13-beta.1 by @robinebers
+- [7196244](https://github.com/robinebers/openusage/commit/71962448367c18c05e55bf21ac3a82b367a0912f) docs: changelog for v0.7.12 by @robinebers
+- [7998935](https://github.com/robinebers/openusage/commit/7998935c61b7e387338f28fa4f87f5b1e4d7a6e0) test: isolate Codex local-spend test from real pi/OpenCode history (#1271) by @manelpb
+- [56378e5](https://github.com/robinebers/openusage/commit/56378e5765f85d38ff413036fd984afe3d4664e4) Add Codex Swap account support (#1264) by @maddada
+- [86df736](https://github.com/robinebers/openusage/commit/86df736eb3099cd3f61806bf6c30e4baf967b8f9) chore(deps): bump github.com/posthog/posthog-ios from 3.71.0 to 3.72.0 (#1249) by @app/dependabot
+
+## v0.7.13-beta.3
+
+### New Features
+- **codex:** one card per account across Codex homes and pi logins (read-only) ([#1321](https://github.com/robinebers/openusage/pull/1321)) by @robinebers
+- **codex:** price Ultrafast and GPT-6 Sol models ([#1327](https://github.com/robinebers/openusage/pull/1327)) by @robinebers
+- **pricing:** price Cursor grok-bot-cua as Grok 4.7 ([#1329](https://github.com/robinebers/openusage/pull/1329)) by @robinebers
+- **pricing:** price Claude Sonnet 5.5 by @robinebers
+
+### Bug Fixes
+- **settings:** shorten the analytics toggle label and caption ([#1328](https://github.com/robinebers/openusage/pull/1328)) by @robinebers
+- **codex:** keep tier on tierless settings records and price Ultrafast -fast slugs at 6x ([#1331](https://github.com/robinebers/openusage/pull/1331)) by @robinebers
+- **settings:** rename update toggle to Check Automatically ([#1330](https://github.com/robinebers/openusage/pull/1330)) by @robinebers
+- **claude:** keep verified launch-cached limits on the first 429 after relaunch ([#1325](https://github.com/robinebers/openusage/pull/1325)) by @robinebers
+- **cursor:** bound usage CSV export to a 20s deadline ([#1324](https://github.com/robinebers/openusage/pull/1324)) by @robinebers
+- Tolerate glued shell banners and recalculate pricing for every Codex card ([#1320](https://github.com/robinebers/openusage/pull/1320)) by @robinebers
+- **grok:** keep local spend when team billing returns 412 ([#1272](https://github.com/robinebers/openusage/pull/1272)) by @slycrel
+- **opencode:** read OpenCode 2 usage and Go credentials ([#1323](https://github.com/robinebers/openusage/pull/1323)) by @robinebers
+- **ollama:** warn when the plan response can't be read ([#1300](https://github.com/robinebers/openusage/pull/1300)) by @tduarte
+- **claude:** preserve complete credential document during rotation ([#1316](https://github.com/robinebers/openusage/pull/1316)) by @robinebers
+- **codex:** scope Keychain reads and rotation writes to CLI account ([#1317](https://github.com/robinebers/openusage/pull/1317)) by @robinebers
+- **process:** isolate each pipe drain from the shared utility pool ([#1318](https://github.com/robinebers/openusage/pull/1318)) by @robinebers
+- **claude:** count terminal sessions when multiple accounts are known ([#1299](https://github.com/robinebers/openusage/pull/1299)) by @robinebers
+
+### Chores
+- **deps:** bump actions/checkout from 6 to 7 ([#1307](https://github.com/robinebers/openusage/pull/1307)) by @dependabot
+- **deps:** bump github.com/posthog/posthog-ios from 3.76.0 to 3.81.0 ([#1308](https://github.com/robinebers/openusage/pull/1308)) by @dependabot
+
+---
+
+### Changelog
+**Full Changelog**: [v0.7.13-beta.2...v0.7.13-beta.3](https://github.com/robinebers/openusage/compare/v0.7.13-beta.2...v0.7.13-beta.3)
+
+- [ca3d724](https://github.com/robinebers/openusage/commit/ca3d7246214a221517544e62fc03bd3ca6e91101) fix(settings): shorten the analytics toggle label and caption (#1328) by @robinebers
+- [c975fdf](https://github.com/robinebers/openusage/commit/c975fdf329da41136092c43fe8cffe7dad04aa9c) fix(codex): keep tier on tierless settings records and price Ultrafast -fast slugs at 6x (#1331) by @robinebers
+- [69f9c8a](https://github.com/robinebers/openusage/commit/69f9c8a8e7f56f2402a363c2ef22328c7e2104d7) fix(settings): rename update toggle to Check Automatically (#1330) by @robinebers
+- [5d18be4](https://github.com/robinebers/openusage/commit/5d18be41c91dc3f1610a2ae80efadf4b05487ce3) feat(codex): one card per account across Codex homes and pi logins (read-only) (#1321) by @robinebers
+- [cd7cb6a](https://github.com/robinebers/openusage/commit/cd7cb6af908c2ea460514a0c891979d3eff8c84b) feat(codex): price Ultrafast and GPT-6 Sol models (#1327) by @robinebers
+- [b78a80a](https://github.com/robinebers/openusage/commit/b78a80a5160d54ce5278c856b9977b22f99151cd) feat(pricing): price Cursor grok-bot-cua as Grok 4.7 (#1329) by @robinebers
+- [e2b3f2b](https://github.com/robinebers/openusage/commit/e2b3f2bca0055fff591da227c81d48b2dcaa7f25) fix(claude): keep verified launch-cached limits on the first 429 after relaunch (#1325) by @robinebers
+- [f647345](https://github.com/robinebers/openusage/commit/f64734526de00359c04264764931a4f8bfb42a7f) fix(cursor): bound usage CSV export to a 20s deadline (#1324) by @robinebers
+- [7ea6704](https://github.com/robinebers/openusage/commit/7ea6704e1a184e70c832fc192e2a2c807029b3e3) fix: tolerate glued shell banners and recalculate pricing for every Codex card (#1320) by @robinebers
+- [37f9a21](https://github.com/robinebers/openusage/commit/37f9a2194bd5fa70e5ef4d0028d6e59e898571b8) fix(grok): keep local spend when team billing returns 412 (#1272) by @slycrel
+- [a704506](https://github.com/robinebers/openusage/commit/a704506b2570caa47a38471b0051a8a5f2060257) fix(opencode): read OpenCode 2 usage and Go credentials (#1323) by @robinebers
+- [3a6c659](https://github.com/robinebers/openusage/commit/3a6c6597dd62107e38ea551a2813831f6c3707d1) fix(ollama): warn when the plan response can't be read (#1300) by @tduarte
+- [5ef8405](https://github.com/robinebers/openusage/commit/5ef840538266af4cf33e924c60bd5ff3662eda7f) chore(deps): bump actions/checkout from 6 to 7 (#1307) by @dependabot
+- [7a63ded](https://github.com/robinebers/openusage/commit/7a63dede00e1bb81656fe54c87b1bf7d19ae3ffa) chore(deps): bump github.com/posthog/posthog-ios from 3.76.0 to 3.81.0 (#1308) by @dependabot
+- [c92ab6a](https://github.com/robinebers/openusage/commit/c92ab6ad405995e975eaf8e57f427c5d21667914) fix(claude): preserve complete credential document during rotation (#1316) by @robinebers
+- [85c94b4](https://github.com/robinebers/openusage/commit/85c94b42459e74ab1d75937cfd2b1f0800f47db2) fix(codex): scope Keychain reads and rotation writes to CLI account (#1317) by @robinebers
+- [4490145](https://github.com/robinebers/openusage/commit/4490145103381a65e3029309c7ba21de12069924) fix(process): isolate each pipe drain from the shared utility pool (#1318) by @robinebers
+- [2d2eabe](https://github.com/robinebers/openusage/commit/2d2eabe5e2764db9eff5ecf4dc7952443787659f) feat(pricing): price Claude Sonnet 5.5 by @robinebers
+- [4ce7887](https://github.com/robinebers/openusage/commit/4ce788775e0cb3ec779d353b2ac9f9d7e8765bb4) fix(claude): count terminal sessions when multiple accounts are known (#1299) by @robinebers
+
+## v0.7.13-beta.2
+
+### New Features
+- feat(claude): show usage-limit reset grants in a Rate Limit Resets row ([#1290](https://github.com/robinebers/openusage/pull/1290)) by @robinebers
+- feat(pricing): price Cursor Grok 4.7 in the supplement ([#1286](https://github.com/robinebers/openusage/pull/1286)) by @robinebers
+- Add `pullfrog.yml` workflow by @robinebers
+
+### Bug Fixes
+- fix(codex): attribute OpenCode 2 ChatGPT OAuth usage ([#1284](https://github.com/robinebers/openusage/pull/1284)) by @validatedev
+- fix(ollama): display monthly cloud usage limit ([#1270](https://github.com/robinebers/openusage/pull/1270)) by @robinebers
+
+### Chores
+- chore(deps): bump github.com/sindresorhus/keyboardshortcuts ([#1281](https://github.com/robinebers/openusage/pull/1281)) by @dependabot
+- chore(deps): bump github.com/posthog/posthog-ios from 3.72.0 to 3.76.0 ([#1282](https://github.com/robinebers/openusage/pull/1282)) by @dependabot
+- chore(deps): bump github.com/sparkle-project/sparkle ([#1283](https://github.com/robinebers/openusage/pull/1283)) by @dependabot
+
+---
+
+### Changelog
+**Full Changelog**: [v0.7.13-beta.1...v0.7.13-beta.2](https://github.com/robinebers/openusage/compare/v0.7.13-beta.1...v0.7.13-beta.2)
+
+- [333401f](https://github.com/robinebers/openusage/commit/333401fa75748b649cc3f657e9e6d8b6044197b3) fix(codex): attribute OpenCode 2 ChatGPT OAuth usage (#1284) by @validatedev
+- [939f41c](https://github.com/robinebers/openusage/commit/939f41cda6612d016851e3befa7a11b3c983e095) fix(ollama): display monthly cloud usage limit (#1270) by @robinebers
+- [0018945](https://github.com/robinebers/openusage/commit/00189454816cc3d815a166fa1369d6fe67dd2405) feat(claude): show usage-limit reset grants in a Rate Limit Resets row (#1290) by @robinebers
+- [16fed0f](https://github.com/robinebers/openusage/commit/16fed0fa0226d30354e7f0818fddbcd83cabaa33) feat(pricing): price Cursor Grok 4.7 in the supplement (#1286) by @robinebers
+- [7caf4ca](https://github.com/robinebers/openusage/commit/7caf4caab4970701ccaeae3798a71e9995847001) chore(deps): bump github.com/sindresorhus/keyboardshortcuts (#1281) by @dependabot
+- [3db68ec](https://github.com/robinebers/openusage/commit/3db68ecde535f0792e974060852472986208d03c) chore(deps): bump github.com/posthog/posthog-ios from 3.72.0 to 3.76.0 (#1282) by @dependabot
+- [3a2ef2a](https://github.com/robinebers/openusage/commit/3a2ef2a41e547a2ab676561b82ea0258891d310c) chore(deps): bump github.com/sparkle-project/sparkle (#1283) by @dependabot
+- [3a5d167](https://github.com/robinebers/openusage/commit/3a5d1672830c536be39e0430aee28539acf65d06) Add `pullfrog.yml` workflow by @robinebers
+
+## v0.7.13-beta.1
+
+### New Features
+- Add Codex Swap account support ([#1264](https://github.com/robinebers/openusage/pull/1264)) by @maddada
+
+### Chores
+- Isolate Codex local-spend tests from real pi/OpenCode history ([#1271](https://github.com/robinebers/openusage/pull/1271)) by @manelpb
+- Update PostHog from 3.71.0 to 3.72.0 ([#1249](https://github.com/robinebers/openusage/pull/1249)) by @app/dependabot
+- Record the v0.7.12 changelog by @robinebers
+
+---
+
+### Changelog
+**Full Changelog**: [v0.7.12...v0.7.13-beta.1](https://github.com/robinebers/openusage/compare/v0.7.12...v0.7.13-beta.1)
+
+- [7196244](https://github.com/robinebers/openusage/commit/71962448367c18c05e55bf21ac3a82b367a0912f) docs: changelog for v0.7.12 by @robinebers
+- [7998935](https://github.com/robinebers/openusage/commit/7998935c61b7e387338f28fa4f87f5b1e4d7a6e0) test: isolate Codex local-spend test from real pi/OpenCode history (#1271) by @manelpb
+- [56378e5](https://github.com/robinebers/openusage/commit/56378e5765f85d38ff413036fd984afe3d4664e4) Add Codex Swap account support (#1264) by @maddada
+- [86df736](https://github.com/robinebers/openusage/commit/86df736eb3099cd3f61806bf6c30e4baf967b8f9) chore(deps): bump github.com/posthog/posthog-ios from 3.71.0 to 3.72.0 (#1249) by @app/dependabot
+
+## v0.7.12
+
+### New Features
+- Add Muse Spark 1.3 effort variants to model pricing ([#1244](https://github.com/robinebers/openusage/pull/1244)) by @validatedev
+
+### Bug Fixes
+- Discover Claude Swap accounts and isolate their usage ([#1226](https://github.com/robinebers/openusage/pull/1226)) by @maddada
+- Handle exhausted Devin weekly quota when percentage is omitted ([#1251](https://github.com/robinebers/openusage/pull/1251)) by @robinebers
+- Keep Claude usage records whose nested iteration model is null ([#1261](https://github.com/robinebers/openusage/pull/1261)) by @robinebers
+- Read Claude plan badges from Anthropic's live profile ([#1262](https://github.com/robinebers/openusage/pull/1262)) by @robinebers
+- Separate Cursor Grok Bot mode pricing rates ([#1246](https://github.com/robinebers/openusage/pull/1246)) by @robinebers
+- Price Codex reserve usage at Luna rates ([#1247](https://github.com/robinebers/openusage/pull/1247)) by @robinebers
+- Avoid repeated Claude session ownership scans ([#1245](https://github.com/robinebers/openusage/pull/1245)) by @robinebers
+- Attribute nested Claude workflow usage to parent sessions ([#1241](https://github.com/robinebers/openusage/pull/1241)) by @robinebers
+- Exempt keep-open issues from stale auto-close ([#1225](https://github.com/robinebers/openusage/pull/1225)) by @robinebers
+
+### Chores
+- Record changelogs for v0.7.12-beta.1 and beta.2 by @robinebers
+
+---
+
+### Changelog
+**Full Changelog**: [v0.7.11...v0.7.12](https://github.com/robinebers/openusage/compare/v0.7.11...v0.7.12)
+
+- [3b84fec](https://github.com/robinebers/openusage/commit/3b84fec518d5b3775adb93456fa8af7330c852d5) docs: changelog for v0.7.12-beta.2 by @robinebers
+- [a0b408c](https://github.com/robinebers/openusage/commit/a0b408cd6bf5829fe9d27bfb6b91a54624a4a56a) fix: discover Claude Swap accounts and isolate their usage (#1226) by @maddada
+- [6a28ace](https://github.com/robinebers/openusage/commit/6a28acec9a87320f88f5056c5ba9dd3daacf3167) Fix exhausted Devin weekly quota when percentage is omitted (#1251) by @robinebers
+- [da03748](https://github.com/robinebers/openusage/commit/da0374816ecd8f5a9acfc42f8ff8b80d8e13402d) fix(claude): keep usage records whose nested iteration model is null (#1261) by @robinebers
+- [ced86a1](https://github.com/robinebers/openusage/commit/ced86a14f46156201456ba3359097d26671320ed) fix(claude): read the plan badge from Anthropic's live profile (#1262) by @robinebers
+- [bb055e2](https://github.com/robinebers/openusage/commit/bb055e26ee7ac65b982947cf6e3df6feda10dcca) docs: changelog for v0.7.12-beta.1 by @robinebers
+- [cd7900b](https://github.com/robinebers/openusage/commit/cd7900b7d7afd6c6d1ecddc9e6b6f315c7e1205e) fix(pricing): separate Cursor Grok Bot mode rates (#1246) by @robinebers
+- [639bdbf](https://github.com/robinebers/openusage/commit/639bdbf98b766ac6622974db61e992c4884c2754) fix(codex): price reserve usage at Luna rates (#1247) by @robinebers
+- [29a2b84](https://github.com/robinebers/openusage/commit/29a2b84f7488c14ddd5fedfe7db98363eb1d70a9) Fix repeated Claude session ownership scans (#1245) by @robinebers
+- [adf0110](https://github.com/robinebers/openusage/commit/adf0110c048f8bfef79a83a3080c9e23a86d5e1c) fix: attribute nested Claude workflow usage to parent sessions (#1241) by @robinebers
+- [dd02c12](https://github.com/robinebers/openusage/commit/dd02c1276594ed35ba85e6c09c1a2bfcafab13c3) feat(pricing): integrate Muse Spark 1.3 effort variants (#1244) by @validatedev
+- [70dea9a](https://github.com/robinebers/openusage/commit/70dea9a8fa21ed205aa9ad625b416a1e7792d5a1) fix: exempt keep-open issues from stale auto-close (#1225) by @robinebers
+
+## v0.7.12-beta.2
+
+### Bug Fixes
+- fix: discover Claude Swap accounts and isolate their usage ([#1226](https://github.com/robinebers/openusage/pull/1226)) by @maddada
+- Fix exhausted Devin weekly quota when percentage is omitted ([#1251](https://github.com/robinebers/openusage/pull/1251)) by @robinebers
+- fix(claude): keep usage records whose nested iteration model is null ([#1261](https://github.com/robinebers/openusage/pull/1261)) by @robinebers
+- fix(claude): read the plan badge from Anthropic's live profile ([#1262](https://github.com/robinebers/openusage/pull/1262)) by @robinebers
+
+---
+
+### Changelog
+**Full Changelog**: [v0.7.12-beta.1...v0.7.12-beta.2](https://github.com/robinebers/openusage/compare/v0.7.12-beta.1...v0.7.12-beta.2)
+
+- [a0b408c](https://github.com/robinebers/openusage/commit/a0b408cd6bf5829fe9d27bfb6b91a54624a4a56a) fix: discover Claude Swap accounts and isolate their usage (#1226) by @maddada
+- [6a28ace](https://github.com/robinebers/openusage/commit/6a28acec9a87320f88f5056c5ba9dd3daacf3167) Fix exhausted Devin weekly quota when percentage is omitted (#1251) by @robinebers
+- [da03748](https://github.com/robinebers/openusage/commit/da0374816ecd8f5a9acfc42f8ff8b80d8e13402d) fix(claude): keep usage records whose nested iteration model is null (#1261) by @robinebers
+- [ced86a1](https://github.com/robinebers/openusage/commit/ced86a14f46156201456ba3359097d26671320ed) fix(claude): read the plan badge from Anthropic's live profile (#1262) by @robinebers
+
 ## v0.7.12-beta.1
 
 ### New Features

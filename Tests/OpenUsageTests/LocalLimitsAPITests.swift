@@ -21,7 +21,7 @@ final class LocalLimitsAPITests: XCTestCase {
         let snapshot = ProviderSnapshot(
             providerID: "codex",
             displayName: "Codex",
-            plan: "Pro 20x",
+            plan: "Pro 200",
             lines: [
                 .progress(
                     label: "Session", used: 42, limit: 100, format: .percent,
@@ -49,7 +49,7 @@ final class LocalLimitsAPITests: XCTestCase {
         XCTAssertEqual(response.status, 200)
         XCTAssertEqual(root["schema"] as? String, "openusage.limits.v1")
         XCTAssertEqual(root["generatedAt"] as? String, "2026-07-13T01:40:00.000Z")
-        XCTAssertEqual(providerJSON["plan"] as? String, "Pro 20x")
+        XCTAssertEqual(providerJSON["plan"] as? String, "Pro 200")
         XCTAssertEqual(providerJSON["fetchedAt"] as? String, "2026-07-13T01:39:30.000Z")
         XCTAssertEqual(providerJSON["expiresAt"] as? String, "2026-07-13T01:44:30.000Z")
         XCTAssertEqual(providerJSON["stale"] as? Bool, false)
@@ -197,6 +197,41 @@ final class LocalLimitsAPITests: XCTestCase {
     }
 
     @MainActor
+    func testAntigravityArgonWeeklyExportsSeparatelyAndIsOmittedWhenAbsent() throws {
+        let descriptors = AntigravityProvider().widgetDescriptors
+        let reset = OpenUsageISO8601.date(from: "2026-07-20T01:39:30.000Z")!
+        var snapshot = ProviderSnapshot(
+            providerID: "antigravity",
+            displayName: "Antigravity",
+            plan: "Pro",
+            lines: [
+                .progress(label: "Weekly", used: 10, limit: 100, format: .percent,
+                          periodDurationMs: MetricPeriod.weekMs),
+                .progress(label: "Argon Weekly", used: 75, limit: 100, format: .percent,
+                          resetsAt: reset, periodDurationMs: MetricPeriod.weekMs)
+            ],
+            refreshedAt: fetchedAt
+        )
+        let argon = try limitResource("argonWeekly", snapshot: snapshot, descriptors: descriptors)
+        let gemini = try limitResource("geminiWeekly", snapshot: snapshot, descriptors: descriptors)
+
+        XCTAssertEqual(argon["unit"] as? String, "percent")
+        XCTAssertEqual(argon["used"] as? Double, 75)
+        XCTAssertEqual(argon["remaining"] as? Double, 25)
+        XCTAssertEqual(argon["windowSeconds"] as? Double, 604_800)
+        XCTAssertEqual(argon["resetsAt"] as? String, OpenUsageISO8601.string(from: reset))
+        XCTAssertEqual(gemini["used"] as? Double, 10)
+
+        // Older endpoints or accounts without the separate quota retain their existing resources.
+        snapshot.lines.removeAll { $0.label == "Argon Weekly" }
+        let state = makeState(snapshot: snapshot, descriptors: descriptors)
+        let root = try json(LocalUsageAPI.respond(method: "GET", path: "/v1/limits", state: state).body)
+        let provider = try XCTUnwrap((root["providers"] as? [String: Any])?["antigravity"] as? [String: Any])
+        let resources = try XCTUnwrap(provider["resources"] as? [String: Any])
+        XCTAssertEqual(Set(resources.keys), ["geminiWeekly"])
+    }
+
+    @MainActor
     func testEveryProviderDeclaresTheApprovedPublicResourceKeys() {
         let defaults = UserDefaults(suiteName: "LocalLimitsAPITests.\(UUID().uuidString)")!
         let registry = WidgetRegistry.from(ProviderCatalog.make(defaults: defaults))
@@ -204,22 +239,24 @@ final class LocalLimitsAPITests: XCTestCase {
             Set(descriptors.flatMap(\.limitResources).map(\.key))
         }
         let expected: [String: Set<String>] = [
-            "claude": ["session", "weekly", "sonnet", "fable", "extraUsage"],
+            "claude": ["session", "weekly", "sonnet", "fable", "extraUsage", "rateLimitResets"],
             "codex": ["session", "weekly", "spark", "sparkWeekly", "credits", "creditValue", "rateLimitResets"],
             "cursor": ["totalUsage", "grokBot", "autoUsage", "apiUsage", "onDemand", "requests", "credits"],
-            "antigravity": ["geminiSession", "geminiWeekly", "nonGeminiSession", "nonGeminiWeekly"],
+            "antigravity": ["geminiSession", "geminiWeekly", "argonWeekly", "nonGeminiSession", "nonGeminiWeekly"],
             "copilot": ["premiumCredits", "extraUsage", "orgCredits", "orgSpend", "chat", "completions"],
             "devin": ["daily", "weekly", "extraUsageBalance"],
             "grok": ["weekly"],
             "deepseek": [],
             "kenari": ["balance", "weekly", "monthly"],
             "netra": ["balance", "today", "yesterday", "last30", "requests"],
+            "deepseek-dev-nalar": [],
             "anthropic-api-nalarx": ["credit", "today", "yesterday", "last30"],
+            "anthropic-api-hermes": ["credit", "today", "yesterday", "last30"],
             "netra-dev-nalar": ["balance"],
             "railway": [],
             "vercelgateway": ["credits", "balance", "used", "last30"],
             "vercelusage": ["includedCredit"],
-            "ollama": ["session", "weekly"],
+            "ollama": ["session", "weekly", "monthly", "purchasedCredits"],
             "opencode": ["session", "weekly", "monthly"],
             "openrouter": ["credits", "balance", "keyLimit"],
             "openrouter-dev-nalar": ["credits", "balance", "keyLimit"],

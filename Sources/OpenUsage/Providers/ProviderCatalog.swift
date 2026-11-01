@@ -7,6 +7,7 @@ enum ProviderCatalog {
     static func make(
         defaults: UserDefaults = .standard,
         claudeCards: [ClaudeAccountCard] = [],
+        codex: CodexAccountDiscovery = CodexAccountDiscovery(),
         claudeIdentityKeys: [String: String] = [:]
     ) -> [ProviderRuntime] {
         // Default provider order (see AGENTS.md "## Providers"): the three established providers first,
@@ -20,7 +21,8 @@ enum ProviderCatalog {
                 let user = identity.split(separator: "|").first.map(String.init)
                 let scanner = ClaudeLogUsageScanner(
                     accountUUID: user, organizationUUID: card.organizationID,
-                    allowsUnattributedSessions: card.allowsUnattributedPiUsage
+                    allowsUnattributedSessions: card.allowsUnattributedPiUsage,
+                    additionalConfigDirectories: card.additionalLogDirectories
                 )
                 return ClaudeProvider(
                     provider: ClaudeProvider.makeProvider(
@@ -31,15 +33,39 @@ enum ProviderCatalog {
                         desktopOrganization: card.organizationID,
                         expectedIdentityKey: identity,
                         desktopOnly: card.usesDesktopCredentials,
-                        preferOrganizationScopedDesktop: claudeCards.count > 1 && !card.usesDesktopCredentials
+                        swapAccount: card.swapAccount,
+                        preferOrganizationScopedDesktop: claudeCards.count > 1
+                            && card.organizationID != nil && !card.usesDesktopCredentials
                     ),
                     logUsageScanner: scanner,
                     allowsUnattributedPiUsage: card.allowsUnattributedPiUsage
                 )
             }
         }
+        if codex.cards.isEmpty {
+            providers.append(CodexProvider(
+                authStore: CodexAuthStore(
+                    additionalAuthHomes: codex.plainAuthHomes,
+                    writableAuthHomes: Set(codex.plainWritableAuthHomes),
+                    piCredentialSources: codex.plainPiCredentialSources
+                ),
+                logUsageScanner: CodexLogUsageScanner(additionalHomes: codex.plainAuthHomes)
+            ))
+        } else {
+            providers += codex.cards.map { card in
+                CodexProvider(
+                    provider: CodexProvider.makeProvider(id: card.id, displayName: card.displayName),
+                    authStore: CodexAuthStore(
+                        expectedIdentity: card.identity,
+                        additionalAuthHomes: card.authHomes,
+                        writableAuthHomes: Set(card.writableAuthHomes),
+                        piCredentialSources: card.piCredentialSources
+                    ),
+                    historyScope: .account(card.identity, codex.historyHomes, claimsPiUsage: card.claimsPiUsage)
+                )
+            }
+        }
         providers += [
-            CodexProvider(),
             CursorProvider(),
             AnthropicAPIProvider(
                 providerID: "anthropic-api-nalarx",

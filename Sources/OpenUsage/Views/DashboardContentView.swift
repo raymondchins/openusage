@@ -74,6 +74,7 @@ struct DashboardContentView: View {
                 widgetContent
             }
             .animation(Motion.spring, value: container.onboarding.isCustomizeHintPending)
+            .animation(Motion.spring, value: container.onboarding.isNewVersionNoticeDismissed)
             .animation(Motion.spring, value: updater.availableUpdateVersion)
             // Keep intrinsic widths (long provider labels/notes) inside the native panel.
             .frame(width: DashboardView.popoverWidth - horizontalPadding * 2, alignment: .leading)
@@ -128,15 +129,19 @@ struct DashboardContentView: View {
             DashboardCostSection(providerIDs: scopedProviderIDs).padding(.bottom, density.sectionSpacing)
         }
         if scopedDisplayGroups.isEmpty {
-            Text(scope == .observed
-                ? "Assign office providers to Observed in Settings."
-                : "Turn on Customize to choose what to show.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 24)
-                .padding(.horizontal, 16)
+            if scope == .observed {
+                Text("Assign office providers to Observed in Settings.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
+                    .padding(.horizontal, 16)
+            } else {
+                EmptyDashboardView {
+                    withAnimation(Motion.modeSwitch) { layout.screen = .customize }
+                }
+            }
         } else {
             DashboardPillPicker(options: [false, true], selection: $showsDetail) {
                 $0 ? "Detail" : "Overview"
