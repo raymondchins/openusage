@@ -40,6 +40,20 @@ final class CodexHomeDiscoveryTests: XCTestCase {
         ])
     }
 
+    func testNestedProfileHomeUnderSiblingDirectoryIsDiscovered() {
+        let files = FakeFiles([
+            "/Users/dev/.codex-t3/work/auth.json": Fixtures.codexAuth(accountID: "ACCT-W", email: "w@test"),
+        ])
+
+        let logins = scanner(files: files, directories: [
+            "/Users/dev": [".codex-t3"],
+            "/Users/dev/.codex-t3": ["work", "local", "backup"],
+        ]).logins()
+
+        XCTAssertEqual(logins.map(\.home), ["/Users/dev/.codex-t3/work"])
+        XCTAssertEqual(logins.map(\.identity.key), ["acct-w|w@test"])
+    }
+
     func testSiblingDiscoveryIncludesHiddenCodexDirectories() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

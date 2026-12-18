@@ -66,7 +66,11 @@ struct CodexHomeScanner: Sendable {
         let siblingHomes = listDirectories(home.path)
             .filter { $0.hasPrefix(".codex-") }
             .sorted()
-            .map { "~/\($0)" }
+            // T3 keeps one Codex home per profile one level down (~/.codex-t3/work); only folders
+            // holding an auth.json become logins, so a plain home's own subfolders drop out.
+            .flatMap { name in
+                ["~/\(name)"] + listDirectories(home.appendingPathComponent(name).path).sorted().map { "~/\(name)/\($0)" }
+            }
             + listDirectories(home.appendingPathComponent(".config").path)
             .filter { $0.hasPrefix("codex-") }
             .sorted()
