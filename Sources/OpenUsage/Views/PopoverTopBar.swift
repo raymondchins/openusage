@@ -51,7 +51,7 @@ struct PopoverTopBar: View {
 
     private func customizeBack() {
         if layout.customizeProviderID != nil {
-            withAnimation(Motion.spring) { layout.customizeProviderID = nil }
+            withAnimation(DashboardView.navigation) { layout.customizeProviderID = nil }
         } else {
             withAnimation(Motion.modeSwitch) { layout.screen = .dashboard }
         }
@@ -77,7 +77,6 @@ struct PopoverTopBar: View {
         .padding(.horizontal, horizontalPadding)
         .frame(height: height)
         .frame(maxWidth: .infinity)
-        .barGlass()
     }
 
     private func backButton(action: @escaping () -> Void) -> some View {

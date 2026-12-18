@@ -7,11 +7,9 @@ import SwiftUI
 ///
 /// The chrome belongs to its screen: `screenView` builds each page's top bar and footer from that
 /// page's own screen, so on a switch a screen slides in with its chrome instead of the destination's
-/// bar appearing over the screen being left. Each screen's scroll content underlaps the footer with
-/// the native soft scroll-edge fade (`softBottomScrollEdge` →
-/// `.scrollEdgeEffectStyle(.soft)`, macOS 26+) — Apple's blurred boundary, not a custom gradient or a
-/// material bar. On macOS 15 the footer/top bar still pin via `safeAreaInset`, just without the blur
-/// (content scrolls flush). The panel **auto-fits its content**: each screen publishes its intrinsic
+/// bar appearing over the screen being left. `panelBars` pins them: content scrolls cleanly under the
+/// top bar (hidden behind the tray) and frosts under the footer (the system soft edge from macOS 27, an
+/// in-window frost before it), with nothing behind the footer once the content ends. The panel **auto-fits its content**: each screen publishes its intrinsic
 /// height (`ScrollContentHeightKey` + the measured footer), and the host window is driven to that on
 /// SwiftUI's animation clock (`drivesPanelHeight` / `PanelHeightModifier`) — so a screen switch morphs
 /// the window height in lockstep with the slide (one spring), and the scroll views only take over once
@@ -65,6 +63,9 @@ struct DashboardView: View {
     static let popoverWidth: CGFloat = 320
     /// Fixed height of the Customize / Settings back nav bar — the bar pins itself to exactly this height.
     private static let topBarHeight: CGFloat = 44
+    /// AppKit's default animation pace, for screen slides and Customize page pushes — a native window
+    /// moves at this, not on a bouncy spring.
+    static let navigation = Animation.easeInOut(duration: 0.25)
 
     var body: some View {
         modeBody
@@ -102,7 +103,7 @@ struct DashboardView: View {
                         // From a provider's L2 detail, back out to the L1 list first; only from L1 /
                         // Settings drop to the dashboard. Pressing Esc again from L1 closes the popover.
                         if layout.customizeProviderID != nil {
-                            withAnimation(Motion.spring) { layout.customizeProviderID = nil }
+                            withAnimation(Self.navigation) { layout.customizeProviderID = nil }
                             return true
                         }
                         guard layout.screen != .dashboard else { return false }
@@ -113,7 +114,7 @@ struct DashboardView: View {
                         // From a provider's L2 detail, back out to the L1 list first — matching Esc —
                         // so Return steps L2 → L1 → dashboard instead of jumping L2 → dashboard.
                         if layout.customizeProviderID != nil {
-                            withAnimation(Motion.spring) { layout.customizeProviderID = nil }
+                            withAnimation(Self.navigation) { layout.customizeProviderID = nil }
                             return true
                         }
                         let target: PopoverScreen = layout.screen == .dashboard ? .customize : .dashboard
@@ -196,18 +197,18 @@ struct DashboardView: View {
                 animatedSlideID = id
                 let destination = layout.screen
                 Task { @MainActor in
-                    // Co-animate the slide and the height on ONE spring → the coordinated morph: the
+                    // Co-animate the slide and the height on ONE curve (the native pace) → the coordinated morph: the
                     // panel grows/shrinks to the destination's size as that screen slides in. The
                     // destination is usually mounted+measured by now (it mounted on the slideProgress=0
                     // render), so we morph to its ideal. If it ISN'T measured yet and the height was
                     // never established (animatedHeight still the 0 sentinel — e.g. opening Settings
                     // straight from the status-item menu), we must NOT morph to a clamped zero, which
-                    // floors to minPanelHeight and wrongly shrinks the panel: leave the height alone and
+                    // would collapse the panel: leave the height alone and
                     // let the completion / measurement establish it once a real ideal lands.
                     let coTarget: CGFloat? = heightCoordinator.target(for: destination)
                         ?? (animatedHeight > 0 ? animatedHeight : nil)
                     if coTarget != nil { didEstablishHeight = true }
-                    withAnimation(Motion.spring, completionCriteria: .logicallyComplete) {
+                    withAnimation(Self.navigation, completionCriteria: .logicallyComplete) {
                         slideProgress = 1
                         if let coTarget { animatedHeight = coTarget }
                     } completion: {
@@ -216,22 +217,22 @@ struct DashboardView: View {
                             didEstablishHeight = true
                             animatedHeight = target            // un-animated establish — never grow from 0
                         } else if abs(target - animatedHeight) > 1 {
-                            withAnimation(Motion.spring) { animatedHeight = target }
+                            withAnimation(Self.navigation) { animatedHeight = target }
                         }
                     }
                 }
             }
             // In-screen growth/shrink (a provider card expands, the footer notice appears, a refresh
-            // loads rows): re-target the height on the same spring. Establishment is allowed even mid-
-            // slide (a measurement that lands during a switch must seed the height — there's nothing to
-            // fight yet); the animated *re-target* defers to the switch path while a slide is in flight.
+            // loads rows): re-target the height on the same spring. A page the slide mounts can measure
+            // before its bars are inset (macOS 15 does), so the slide's co-target may be short: follow the
+            // corrected height mid-slide at the slide's pace instead of correcting after it lands.
             .onChange(of: heightCoordinator.measuredIdeal[layout.screen]) { _, _ in
                 guard let target = heightCoordinator.target(for: layout.screen) else { return }
                 if !didEstablishHeight {
                     didEstablishHeight = true
                     animatedHeight = target
-                } else if !isSliding, abs(target - animatedHeight) > 1 {
-                    withAnimation(Motion.spring) { animatedHeight = target }
+                } else if abs(target - animatedHeight) > 1 {
+                    withAnimation(isSliding ? Self.navigation : Motion.spring) { animatedHeight = target }
                 }
             }
             // Watches for the secret transparency code while the panel is key and toggles the egg. A
@@ -410,8 +411,8 @@ struct DashboardView: View {
     /// Builds one screen: its scroll body wrapped in its own chrome. The chrome (top bar + footer) is
     /// keyed off the per-page `screen`, not `layout.screen`, so a page always draws the bar its content
     /// belongs to: the dashboard never grows a nav bar on its way out, and an incoming screen's title
-    /// arrives with it rather than a slide ahead of it. The soft scroll-edge styles and the pinned bars
-    /// attach to each page's scroll view (`PopoverScrollView`), the documented place for them. Identity
+    /// arrives with it rather than a slide ahead of it. `panelBars` reaches each page's scroll view
+    /// (`PopoverScrollView`) through the environment, like the other scroll modifiers. Identity
     /// stays stable across the slide via the `ForEach` key in `modeBody`.
     @ViewBuilder
     private func screenView(_ screen: PopoverScreen, includeChrome: Bool = true) -> some View {
@@ -422,9 +423,7 @@ struct DashboardView: View {
             .onPreferenceChange(ScrollContentHeightKey.self) { height in
                 heightCoordinator.setScrollContent(height, for: screen)
             }
-            .softTopScrollEdge()
-            .softBottomScrollEdge()
-            .pinnedTopBar(spacing: 0) {
+            .panelBars {
                 if includeChrome {
                     PopoverTopBar(
                         layout: layout,
@@ -438,8 +437,7 @@ struct DashboardView: View {
                         isPresentingResetAllConfirm: $isPresentingResetAllConfirm
                     )
                 }
-            }
-            .pinnedFooter(spacing: 0) {
+            } bottom: {
                 if includeChrome {
                     PopoverFooter(
                         screen: screen,

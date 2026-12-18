@@ -39,6 +39,21 @@ final class ShareCardRendererTests: XCTestCase {
         XCTAssertNotNil(NSImage(data: png))
     }
 
+    func testShareImageEndsInATintedFooterBand() throws {
+        for appearance in [ColorScheme.light, .dark] {
+            let provider = MockData.claude
+            let rows = MockData.descriptors(for: provider.id).map { $0.sample }
+            let card = ShareCardView(provider: provider, plan: "Max", rows: rows, appearance: appearance)
+            let bitmap = NSBitmapImageRep(cgImage: try XCTUnwrap(ImageRenderer(content: card).cgImage))
+            // Sample the horizontal center (the footer's spacer gap), a few pixels in from the anti-aliased
+            // top/bottom edge rows: the page above the header vs the tinted band below the tagline.
+            let midX = bitmap.pixelsWide / 2
+            let body = try XCTUnwrap(bitmap.colorAt(x: midX, y: 8))
+            let band = try XCTUnwrap(bitmap.colorAt(x: midX, y: bitmap.pixelsHigh - 8))
+            XCTAssertNotEqual(body, band, "\(appearance): the footer has no tinted band of its own")
+        }
+    }
+
     func testRendersEmptyProviderWithoutCrashing() throws {
         let card = ShareCardView(provider: MockData.cursor, plan: nil, rows: [], appearance: .dark)
         let image = try XCTUnwrap(ShareCardRenderer.image(for: card))

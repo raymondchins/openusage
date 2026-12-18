@@ -4,7 +4,7 @@ struct ClaudeAccountCard: Equatable, Sendable {
     let id: String
     let identityKey: String
     let organizationID: String?
-    let displayName: String
+    var displayName: String
     let usesDesktopCredentials: Bool
     let allowsUnattributedPiUsage: Bool
     var swapAccount: ClaudeSwapAccount? = nil
@@ -192,6 +192,7 @@ struct ProviderAccountAssembly {
         let records = accountsStore.reconcile(with: observations)
         let allowsUnattributedPiUsage = records.count { $0.family == "claude" } == 1
         var cards: [ClaudeAccountCard] = []
+        var nameParts: [String: CardNameParts] = [:]
         if let defaultIdentity = defaultClaudeIdentity,
            let organization = defaultIdentity.split(separator: "|").last,
            defaultIdentity.contains("|"),
@@ -199,10 +200,13 @@ struct ProviderAccountAssembly {
                $0.family == "claude" && $0.identityKey == defaultIdentity && !$0.removedTombstone
            })
         {
-            let label = outcomes.first(where: { $0.family == "claude" }).flatMap { outcome -> String? in
+            let resolvedLabel = outcomes.first(where: { $0.family == "claude" }).flatMap { outcome -> String? in
                 guard case .resolved(_, let value, _) = outcome.outcome else { return nil }
-                return organizationLabel(value)
-            } ?? "Organization"
+                return value
+            }
+            let label = organizationLabel(resolvedLabel) ?? "Organization"
+            nameParts[record.id] = claudeNameParts(label: resolvedLabel, organization: nil,
+                                                   organizationID: String(organization), leadsWithOrganization: true)
             cards.append(ClaudeAccountCard(
                 id: record.id, identityKey: defaultIdentity, organizationID: String(organization),
                 displayName: "Claude — \(label)", usesDesktopCredentials: false,
@@ -215,6 +219,7 @@ struct ProviderAccountAssembly {
                       $0.family == "claude" && $0.identityKey == defaultIdentity && !$0.removedTombstone
                   }) {
             // A UUID without an organization remains a default login, separate from scoped cards.
+            nameParts[record.id] = claudeNameParts(label: record.label, organization: nil, organizationID: nil)
             cards.append(ClaudeAccountCard(
                 id: record.id, identityKey: defaultIdentity, organizationID: nil,
                 displayName: "Claude: \(record.label ?? "Default Login")", usesDesktopCredentials: false,
@@ -229,6 +234,9 @@ struct ProviderAccountAssembly {
             }) else { continue }
             let cardID = record.id
             guard !cards.contains(where: { $0.id == cardID }) else { continue }
+            nameParts[cardID] = claudeNameParts(label: record.label,
+                organization: organizationLabel(record.label) ?? organization.label, organizationID: organization.id,
+                leadsWithOrganization: true)
             cards.append(ClaudeAccountCard(
                 id: cardID, identityKey: organization.identityKey, organizationID: organization.id,
                 displayName: "Claude — \(organizationLabel(record.label) ?? organization.label)",
@@ -241,6 +249,9 @@ struct ProviderAccountAssembly {
         for account in swapAccounts {
             if let index = cards.firstIndex(where: { $0.identityKey == account.identityKey }) {
                 let existing = cards[index]
+                nameParts[existing.id] = claudeNameParts(label: account.email,
+                    organization: account.organizationName ?? existing.organizationName,
+                    organizationID: account.organizationID)
                 cards[index] = ClaudeAccountCard(
                     id: existing.id, identityKey: existing.identityKey, organizationID: existing.organizationID,
                     displayName: account.displayName(fallbackOrganization: existing.organizationName),
@@ -253,6 +264,8 @@ struct ProviderAccountAssembly {
             guard let record = records.first(where: {
                 $0.family == "claude" && $0.identityKey == account.identityKey && !$0.removedTombstone
             }) else { continue }
+            nameParts[record.id] = claudeNameParts(label: account.email, organization: account.organizationName,
+                                                   organizationID: account.organizationID)
             cards.append(ClaudeAccountCard(
                 id: record.id, identityKey: account.identityKey, organizationID: account.organizationID,
                 displayName: account.displayName(), usesDesktopCredentials: false,
@@ -261,8 +274,12 @@ struct ProviderAccountAssembly {
             ))
             identityKeys[record.id] = account.identityKey
         }
+        let names = cardNames(provider: "Claude", accounts: cards.map {
+            nameParts[$0.id] ?? CardNameParts(name: $0.displayName, qualifiers: [])
+        })
         for index in cards.indices {
             cards[index].additionalLogDirectories = swapAccounts.map(\.sessionDirectory)
+            cards[index].displayName = names[index]
         }
         return ProviderAccountAssembly(identityKeysByCard: identityKeys, claudeCards: cards, codex: codex)
     }
@@ -270,5 +287,48 @@ struct ProviderAccountAssembly {
     private static func organizationLabel(_ value: String?) -> String? {
         guard let value, let opening = value.lastIndex(of: "("), value.last == ")" else { return value }
         return String(value[value.index(after: opening)..<value.index(before: value.endIndex)])
+    }
+
+    /// A Claude card is named by its email, else its organization; the organization (then its id)
+    /// shows only when one email is signed into several organizations. Desktop organization cards
+    /// share one signed-in user, so there the organization leads and the email qualifies.
+    /// `label` is an email, an organization, or the registry's "email (Organization)" form.
+    private static func claudeNameParts(label: String?, organization: String?, organizationID: String?,
+                                        leadsWithOrganization: Bool = false) -> CardNameParts {
+        let parenthesized = organizationLabel(label).flatMap { $0 == label ? nil : $0 }
+        let head = parenthesized == nil ? label : label?.components(separatedBy: " (").first
+        let email = head?.contains("@") == true ? head : nil
+        let organization = organization ?? parenthesized ?? (email == nil ? head?.nilIfEmpty : nil)
+        let organizationTag = organizationID.map { "Organization \($0.prefix(8))" }
+        if leadsWithOrganization, let organization {
+            return CardNameParts(name: organization, qualifiers: [email, organizationTag].compactMap { $0 })
+        }
+        return CardNameParts(name: email ?? organization ?? "Default Login",
+                             qualifiers: [organization, organizationTag].compactMap { $0 })
+    }
+}
+
+/// How a multi-account card is named: a short `name` (the user's alias, the email, or the
+/// organization), and the qualifiers that tell apart cards whose names repeat, most readable first.
+struct CardNameParts: Equatable, Sendable {
+    let name: String
+    let qualifiers: [String]
+}
+
+extension ProviderAccountAssembly {
+    /// "<Provider> · <name>". A name shared by several cards gets its next qualifier until it is
+    /// unique, so the dashboard never shows two cards with one name and never a raw id it can avoid.
+    nonisolated static func cardNames(provider: String, accounts: [CardNameParts]) -> [String] {
+        var names = accounts.map(\.name)
+        for level in 0..<(accounts.map(\.qualifiers.count).max() ?? 0) {
+            let counts = Dictionary(names.map { ($0.lowercased(), 1) }, uniquingKeysWith: +)
+            guard counts.values.contains(where: { $0 > 1 }) else { break }
+            for index in names.indices where counts[names[index].lowercased(), default: 0] > 1
+                && level < accounts[index].qualifiers.count {
+                let qualifier = accounts[index].qualifiers[level]
+                if !names[index].localizedCaseInsensitiveContains(qualifier) { names[index] += " · \(qualifier)" }
+            }
+        }
+        return names.map { "\(provider) · \($0)" }
     }
 }

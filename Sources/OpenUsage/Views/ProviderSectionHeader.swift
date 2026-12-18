@@ -30,6 +30,9 @@ struct ProviderSectionHeader: View {
     @AppStorage(DensitySetting.key) private var density = DensitySetting.regular
     /// Party easter egg: pulse the provider mark. Off by default everywhere else.
     @Environment(\.popoverPartyMode) private var partyMode
+    /// Set by `revealsCopyOnSectionHover()` on the whole header + card section, so the copy control shows
+    /// while the pointer is anywhere over the provider's card, not just its header strip.
+    @Environment(\.providerSectionHovered) private var sectionHovered
     @State private var isHovered = false
 
     init(
@@ -60,10 +63,13 @@ struct ProviderSectionHeader: View {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 // Give the plan first choice of the available width, while still allowing an oversized
                 // plan to truncate. Account names and the lower-priority stale tag yield space first.
+                // Middle truncation keeps both the provider and the tail of a long account suffix
+                // ("Codex: Workspace…(ray)") readable instead of cutting the identifying end.
                 Text(provider.displayName)
                     .font(.system(size: density.headerPointSize, weight: .semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
+                    .truncationMode(.middle)
                     .layoutPriority(1)
                 if let plan {
                     ProviderPlanBadge(plan: plan)
@@ -95,7 +101,7 @@ struct ProviderSectionHeader: View {
             if let onCopyScreenshot {
                 CopyFeedbackButton(
                     accessibilityLabel: "Copy \(provider.displayName) Screenshot",
-                    isRevealed: isHovered,
+                    isRevealed: isHovered || sectionHovered,
                     action: onCopyScreenshot
                 )
             }
@@ -105,6 +111,28 @@ struct ProviderSectionHeader: View {
         .padding(.vertical, 2)
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var providerSectionHovered = false
+}
+
+extension View {
+    /// Apply to a provider's whole section (header + card): hovering anywhere over it reveals the
+    /// header's screenshot-copy control, matching upstream's card-hover reveal.
+    func revealsCopyOnSectionHover() -> some View {
+        modifier(ProviderSectionHoverReveal())
+    }
+}
+
+private struct ProviderSectionHoverReveal: ViewModifier {
+    @State private var isHovered = false
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.providerSectionHovered, isHovered)
+            .onHover { isHovered = $0 }
     }
 }
 

@@ -165,6 +165,6 @@ final class CodexDiscoveryGateTests: XCTestCase {
 
         let assembly = await assemble(files: files, environment: ["XSWAP_HOME": "/Users/dev/.xswap"])
 
-        XCTAssertEqual(assembly.codexCards.map(\.displayName), ["Codex: Work"])
+        XCTAssertEqual(assembly.codexCards.map(\.displayName), ["Codex · Work"])
     }
 }

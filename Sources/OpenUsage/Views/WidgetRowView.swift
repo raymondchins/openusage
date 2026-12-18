@@ -23,6 +23,9 @@ struct WidgetRowView: View {
     /// their neighbors — the list supplies it — and both densities use it to pull consecutive
     /// one-liners into a single cluster (Compact a step harder).
     var condensedTop: Bool = false
+    /// True until the provider's first reading lands: the row draws grey skeleton shapes in its own
+    /// layout instead of a "No data" placeholder that reads as a real empty result.
+    var isWaiting: Bool = false
 
     @AppStorage(DensitySetting.key) private var density = DensitySetting.regular
     @Environment(\.reduceAnimations) private var reduceAnimations
@@ -52,7 +55,7 @@ struct WidgetRowView: View {
         // original app uses — instead of waiting for the next data refresh. TimelineView only schedules
         // ticks while the popover is actually visible. Rows without a reset date are static.
         Group {
-            if data.resetsAt != nil || !data.expiriesAt.isEmpty {
+            if !isWaiting, data.resetsAt != nil || !data.expiriesAt.isEmpty {
                 TimelineView(.periodic(from: .now, by: 30)) { _ in
                     rowContent
                 }
@@ -82,7 +85,9 @@ struct WidgetRowView: View {
 
     @ViewBuilder
     private var rowContent: some View {
-        if data.isChart, data.hasData {
+        if isWaiting {
+            SkeletonMetricRow(isBounded: data.isBounded, density: density)
+        } else if data.isChart, data.hasData {
             // The sparkline owns its own label + bars; a chart with no real points falls through to the
             // unbounded "No data" row below (and so descriptor template data never leaks here).
             UsageSparkline(data: data)
@@ -216,7 +221,11 @@ struct WidgetRowView: View {
             trailingContext
         }
         .font(supportingFont)
+        .monospacedDigit()
         .lineLimit(1)
+        // A clock reset ("Resets tomorrow at 10:45 AM") runs wider than a countdown; it shrinks a
+        // little to sit beside the figure instead of truncating.
+        .minimumScaleFactor(0.8)
     }
 
     // The headline value is the row's payload — the number the user opened the popover to read —
@@ -303,6 +312,7 @@ struct WidgetRowView: View {
                     expiryStatusDot
                     Text(data.unboundedDetail)
                         .font(supportingFont)
+                        .monospacedDigit()
                         .foregroundStyle(.primary) // the value is the row's payload — match the bounded headline
                         .contentTransition(.numericText())
                         .lineLimit(1)
@@ -469,8 +479,8 @@ struct WidgetRowView: View {
             }
             .overlay(alignment: .leading) {
                 if let tick {
-                    RoundedRectangle(cornerRadius: 1)
-                        .fill(Color.primary.opacity(0.55))
+                    Capsule()
+                        .fill(Self.paceTickColor)
                         .frame(width: Self.paceTickWidth, height: density.meterHeight + Self.paceTickOverhang)
                         .offset(x: paceTickOffset(track: proxy.size.width, fraction: tick))
                 }
@@ -483,6 +493,9 @@ struct WidgetRowView: View {
     }
 
     private static let paceTickWidth: CGFloat = 2
+    /// Near-solid ink, like upstream's pace mark: it has to read against both the track and a
+    /// saturated fill, which the earlier 55% primary did weakly on blue and red.
+    private static let paceTickColor = Color.primary.opacity(0.85)
     /// How much taller than the bar the tick is, so it pokes out slightly above and below (half each
     /// end). The bar itself stays at `meterHeight` regardless — the tick lives in an overlay.
     private static let paceTickOverhang: CGFloat = 4

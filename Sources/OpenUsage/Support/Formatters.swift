@@ -55,7 +55,7 @@ enum Formatters {
         case .relative:
             let seconds = date.timeIntervalSince(now)
             if seconds <= 5 * 60 { return imminent }
-            return compactDuration(seconds)
+            return duration(from: now, to: date, calendar: calendar)
         case .absolute:
             guard date.timeIntervalSince(now) > 0 else { return imminent }
             let dayDiff = calendar.dateComponents(
@@ -83,22 +83,35 @@ enum Formatters {
         deadlineLabel("Resets", at: resetsAt, mode: .absolute, now: now, calendar: calendar)
     }
 
-    /// Compact "Xd Yh" / "Xh Ym" / "Xm" duration. At the day scale it always shows two units — the
-    /// hours ride along even when zero ("4d 0h") — so a span 4 days + 52 min out never reads as a flat
-    /// "4d" that hides the sub-day remainder. Minutes are dropped at the day scale.
+    /// The time from `start` to `end`, rounded up to the minute, in its largest unit and the next one
+    /// down: "4h 12m", "2d 5h", "3mo 17d", "1y 2mo". Months and years are calendar ones, so a reset a
+    /// month out reads "1mo" rather than "30d 0h"; a zero second unit is left out ("17d", not "17d 0h").
+    static func duration(from start: Date, to end: Date, calendar: Calendar = .current) -> String? {
+        let seconds = end.timeIntervalSince(start)
+        guard seconds.isFinite, seconds > 0 else { return nil }
+        let end = start.addingTimeInterval((seconds / 60).rounded(.up) * 60)
+        let months = calendar.dateComponents([.year, .month], from: start, to: end)
+        let monthsEnd = calendar.date(byAdding: months, to: start) ?? start
+        return twoUnits(years: months.year ?? 0, months: months.month ?? 0,
+                        minutes: end.timeIntervalSince(monthsEnd) / 60)
+    }
+
+    /// A fixed-length span ("Resets every 7d", "Last updated 3d ago") in days, hours and minutes — no
+    /// calendar months, since a bare length has no start date to count them from. Same two-unit,
+    /// no-zero-tail shape as `duration(from:to:)`.
     static func compactDuration(_ seconds: TimeInterval) -> String? {
         guard seconds.isFinite, seconds > 0 else { return nil }
-        let totalMinutes = max(1, Int((seconds / 60).rounded(.up)))
-        let days = totalMinutes / (24 * 60)
-        let hours = (totalMinutes % (24 * 60)) / 60
-        let minutes = totalMinutes % 60
+        return twoUnits(years: 0, months: 0, minutes: (seconds / 60).rounded(.up))
+    }
 
-        if days > 0 {
-            return "\(days)d \(hours)h"
-        }
-        if hours > 0 {
-            return minutes > 0 ? "\(hours)h \(minutes)m" : "\(hours)h"
-        }
-        return "\(minutes)m"
+    private static func twoUnits(years: Int, months: Int, minutes: Double) -> String? {
+        // A reset absurdly far off must not trap converting to Int.
+        let minutes = minutes < Double(Int.max) ? Int(minutes.rounded()) : Int.max
+        let parts = [
+            (years, "y"), (months, "mo"),
+            (minutes / (24 * 60), "d"), (minutes % (24 * 60) / 60, "h"), (minutes % 60, "m")
+        ]
+        guard let first = parts.firstIndex(where: { $0.0 > 0 }) else { return nil }
+        return parts[first...].prefix(2).filter { $0.0 > 0 }.map { "\($0.0)\($0.1)" }.joined(separator: " ")
     }
 }

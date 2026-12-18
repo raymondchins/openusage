@@ -45,6 +45,7 @@ struct WidgetGroupedListView: View {
             header(group)
             container(group)
         }
+        .revealsCopyOnSectionHover()
         .opacity(activeProviderID == group.provider.id ? 0 : 1)
         .reorderFrame(id: group.provider.id, in: .named(reorderSpaceName))
     }
@@ -101,6 +102,8 @@ struct WidgetGroupedListView: View {
         let widget: PlacedWidget
         let descriptor: WidgetDescriptor
         let data: WidgetData
+        /// No reading has landed for the provider yet (first launch, newly enabled): draw a skeleton.
+        let isWaiting: Bool
         var id: PlacedWidget.ID { widget.id }
     }
 
@@ -154,7 +157,7 @@ struct WidgetGroupedListView: View {
                 switch cardRow {
                 case .metric(let entry):
                     row(entry.descriptor, data: entry.data, in: providerID,
-                        condensedTop: condensedIDs.contains(entry.descriptor.id))
+                        condensedTop: condensedIDs.contains(entry.descriptor.id), isWaiting: entry.isWaiting)
                 case .links(let links):
                     ProviderLinksView(links: links)
                 case .separator:
@@ -174,12 +177,13 @@ struct WidgetGroupedListView: View {
         widgets.compactMap { widget -> ResolvedRow? in
             guard let descriptor = layout.descriptor(for: widget) else { return nil }
             let data = dataStore.data(for: descriptor)
+            let hasSnapshot = dataStore.snapshots[descriptor.providerID] != nil
             guard DashboardMetricVisibility.shouldShow(
                 hasData: data.hasData,
-                hasSnapshot: dataStore.snapshots[descriptor.providerID] != nil,
+                hasSnapshot: hasSnapshot,
                 hasError: dataStore.errorMessage(for: descriptor.providerID) != nil
             ) else { return nil }
-            return ResolvedRow(widget: widget, descriptor: descriptor, data: data)
+            return ResolvedRow(widget: widget, descriptor: descriptor, data: data, isWaiting: !hasSnapshot && !data.hasData)
         }
     }
 
@@ -236,12 +240,13 @@ struct WidgetGroupedListView: View {
     }
 
     private func row(_ descriptor: WidgetDescriptor, data: WidgetData, in providerID: String,
-                     condensedTop: Bool) -> some View {
+                     condensedTop: Bool, isWaiting: Bool) -> some View {
         return WidgetRowView(
             data: data,
             onToggleResetDisplay: { dataStore.resetDisplayMode.toggle() },
             onToggleMeterStyle: { dataStore.meterStyle.toggle() },
-            condensedTop: condensedTop
+            condensedTop: condensedTop,
+            isWaiting: isWaiting
         )
             .environment(\.resetClaim, resetClaims[providerID])
             .contentShape(Rectangle())

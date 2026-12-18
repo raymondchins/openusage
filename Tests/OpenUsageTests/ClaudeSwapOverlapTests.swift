@@ -20,7 +20,7 @@ extension ClaudeDesktopAuthStoreTests {
         let first = await discover()
         XCTAssertEqual(first.claudeCards.count, 2)
         XCTAssertEqual(Set(first.claudeCards.map(\.displayName)),
-            ["Claude: Personal (same@example.com)", "Claude: Work (same@example.com)"])
+            ["Claude · same@example.com · Personal", "Claude · same@example.com · Work"])
         XCTAssertTrue(first.claudeCards.allSatisfy { $0.swapAccount != nil })
         let firstIDs = Dictionary(uniqueKeysWithValues: first.claudeCards.map { ($0.identityKey, $0.id) })
         func layout(_ cards: [ClaudeAccountCard]) -> LayoutStore {

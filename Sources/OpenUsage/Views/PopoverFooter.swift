@@ -41,7 +41,6 @@ struct PopoverFooter: View {
         .padding(.horizontal, horizontalPadding)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
-        .barGlass()
         .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.height } action: { height in
             onHeightChange(screen, height)
         }

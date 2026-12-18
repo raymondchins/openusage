@@ -46,6 +46,7 @@ struct ShareCardView: View {
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
+                    .truncationMode(.middle)
                 if let plan, !plan.isEmpty {
                     Text(plan)
                         .font(.system(size: 12))

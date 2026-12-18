@@ -41,8 +41,8 @@ final class PanelGeometryTests: XCTestCase {
         XCTAssertEqual(PanelGeometry.clampedHeight(600, maximum: maximum), 170)
     }
 
-    func testHeightClampsToNormalMinimumAndDisplayMaximum() {
-        XCTAssertEqual(PanelGeometry.clampedHeight(50, maximum: 700), 200)
+    func testHeightFitsContentUpToDisplayMaximumWithNoFloor() {
+        XCTAssertEqual(PanelGeometry.clampedHeight(50, maximum: 700), 50)
         XCTAssertEqual(PanelGeometry.clampedHeight(900, maximum: 700), 700)
         XCTAssertEqual(PanelGeometry.clampedHeight(520, maximum: 700), 520)
     }

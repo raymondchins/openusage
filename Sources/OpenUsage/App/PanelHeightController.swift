@@ -141,7 +141,6 @@ final class PanelHeightController {
 enum PanelGeometry {
     static let topGap: CGFloat = 4
     static let screenMargin: CGFloat = 8
-    static let minimumHeight: CGFloat = 200
 
     static func clampedTopLeft(below buttonRect: NSRect, width: CGFloat, visibleFrame: NSRect?) -> NSPoint {
         var x = buttonRect.minX
@@ -160,8 +159,10 @@ enum PanelGeometry {
         return max(1, min(roomBelowAnchor, aestheticCap))
     }
 
+    /// The panel is exactly as tall as its screen's content, up to the display cap — no floor, so a short
+    /// screen never rests on a band of empty tray under its content.
     static func clampedHeight(_ rawHeight: CGFloat, maximum: CGFloat) -> CGFloat {
-        min(max(rawHeight, minimumHeight), maximum)
+        min(rawHeight, maximum)
     }
 
     /// Snaps the top edge and height to whole points. AppKit rounds a window's origin and size

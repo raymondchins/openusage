@@ -234,14 +234,38 @@ final class ResetDisplayTests: XCTestCase {
         XCTAssertTrue(RateLimitResetsDetail.entries(from: [], now: Date()).isEmpty)
     }
 
-    func testCompactDurationAlwaysShowsHoursAtDayScale() {
-        // Day-scale durations always show two units so a whole-day-ish span never reads as a flat "Xd"
-        // that hides the sub-day remainder. Sub-day durations are unchanged.
-        XCTAssertEqual(Formatters.compactDuration(4 * 24 * 3600 + 52 * 60), "4d 0h") // 4d 52m -> "4d 0h"
-        XCTAssertEqual(Formatters.compactDuration(7 * 24 * 3600), "7d 0h")            // exact week
+    func testCompactDurationShowsTwoUnitsAndDropsZeroTails() {
+        XCTAssertEqual(Formatters.compactDuration(4 * 24 * 3600 + 52 * 60), "4d")   // the minutes sit below the second unit
+        XCTAssertEqual(Formatters.compactDuration(7 * 24 * 3600), "7d")              // exact week, no "0h" tail
+        XCTAssertEqual(Formatters.compactDuration(30 * 24 * 3600), "30d")            // a bare length never becomes months
         XCTAssertEqual(Formatters.compactDuration(9 * 24 * 3600 + 21 * 3600), "9d 21h")
-        XCTAssertEqual(Formatters.compactDuration(5 * 3600), "5h")                    // sub-day unchanged
-        XCTAssertEqual(Formatters.compactDuration(52 * 60), "52m")
+        XCTAssertEqual(Formatters.compactDuration(5 * 3600), "5h")
+        XCTAssertEqual(Formatters.compactDuration(52 * 60 - 30), "52m")             // rounds up to the minute
+        XCTAssertEqual(Formatters.compactDuration(1), "1m")
+        XCTAssertNil(Formatters.compactDuration(0))
+        XCTAssertNotNil(Formatters.compactDuration(1e300))                          // too far off for an Int: no trap
+    }
+
+    func testDurationReadsCalendarMonthsAsMoAndRollsThemIntoYears() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Dubai")!
+        let start = calendar.date(from: DateComponents(year: 2026, month: 11, day: 10, hour: 9))!
+        func duration(_ components: DateComponents) -> String? {
+            Formatters.duration(from: start, to: calendar.date(byAdding: components, to: start)!, calendar: calendar)
+        }
+        XCTAssertEqual(duration(DateComponents(minute: 45)), "45m")
+        XCTAssertEqual(duration(DateComponents(hour: 4, minute: 12)), "4h 12m")
+        XCTAssertEqual(duration(DateComponents(day: 2, hour: 5)), "2d 5h")
+        XCTAssertEqual(duration(DateComponents(day: 17)), "17d", "no zero tail")
+        XCTAssertEqual(duration(DateComponents(day: 29, hour: 23)), "29d 23h")
+        XCTAssertEqual(duration(DateComponents(month: 1)), "1mo", "a calendar month, Nov 10 to Dec 10")
+        XCTAssertEqual(duration(DateComponents(month: 3, day: 17)), "3mo 17d")
+        XCTAssertEqual(duration(DateComponents(month: 11, day: 29, hour: 23)), "11mo 29d")
+        XCTAssertEqual(duration(DateComponents(month: 14)), "1y 2mo")
+        XCTAssertEqual(duration(DateComponents(year: 1, day: 5)), "1y", "the unit after years is months, and it's zero")
+        XCTAssertNil(Formatters.duration(from: start, to: start.addingTimeInterval(-60), calendar: calendar))
+        XCTAssertEqual(Formatters.whenLabel(at: calendar.date(byAdding: .month, value: 4, to: start)!, mode: .relative,
+                                            now: start, calendar: calendar), "4mo", "relative resets use calendar months")
     }
 
     func testResetsPopoverContentResolvesEmptyCountOnlyAndTimeline() {

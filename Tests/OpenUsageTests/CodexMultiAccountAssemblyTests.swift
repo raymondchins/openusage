@@ -78,7 +78,7 @@ final class CodexMultiAccountAssemblyTests: XCTestCase {
 
         let assembly = await assemble(files: files, environment: ["XSWAP_HOME": "/Users/dev/.xswap"])
 
-        XCTAssertEqual(assembly.codexCards.map(\.displayName), ["Codex: Personal (alice@test)"])
+        XCTAssertEqual(assembly.codexCards.map(\.displayName), ["Codex · Personal"])
     }
 
     func testAccountIDOnlyDefaultHomeStaysOwnCardBesideCompleteSibling() async throws {
@@ -156,7 +156,7 @@ final class CodexMultiAccountAssemblyTests: XCTestCase {
         let personal = try XCTUnwrap(assembly.codexCards.first { $0.identity.key == "acct-home|me@home.test" })
         XCTAssertEqual(work.id, "codex")
         XCTAssertEqual(personal.id, ProviderAccountID.make(family: "codex", identityKey: "acct-home|me@home.test"))
-        XCTAssertEqual(work.displayName, "Codex: work")
+        XCTAssertEqual(work.displayName, "Codex · work")
         XCTAssertEqual(work.authHomes, ["/Users/dev/.codex", "/Users/dev/.codex-work"])
         XCTAssertEqual(personal.authHomes, ["/Users/dev/.codex-personal"])
         XCTAssertEqual(work.piCredentialSources.map(\.providerID), ["openai-codex-2"])

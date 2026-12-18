@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Shared full-width capsule switcher for cost periods and provider views.
+/// Shared full-width capsule switcher for cost periods and provider views. Like a native tab, a pill is
+/// picked as the mouse goes down and the thumb moves there at once, with no slide.
 struct DashboardPillPicker<Value: Hashable>: View {
     let options: [Value]
     @Binding var selection: Value
@@ -21,6 +22,9 @@ struct DashboardPillPicker<Value: Hashable>: View {
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
+                .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in
+                    if !selected { selection = option }
+                })
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .background {
                     if selected {
@@ -34,6 +38,6 @@ struct DashboardPillPicker<Value: Hashable>: View {
         .padding(3)
         .background(.quinary, in: Capsule())
         .frame(maxWidth: .infinity)
-        .animation(Motion.spring, value: selection)
+        .animation(nil, value: selection)
     }
 }

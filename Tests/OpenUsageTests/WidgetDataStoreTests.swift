@@ -183,7 +183,7 @@ final class WidgetDataStoreTests: XCTestCase {
     func testRemainingProgressWithoutResetUsesPeriodDurationLabel() {
         for (period, expected) in [
             (ClaudeUsageMapper.sessionPeriodMs, "Resets in 5h"),
-            (ClaudeUsageMapper.weeklyPeriodMs, "Resets in 7d 0h")
+            (ClaudeUsageMapper.weeklyPeriodMs, "Resets in 7d")
         ] {
             let data = WidgetData(
                 title: "Usage", icon: .providerMark("claude"), kind: .percent,
@@ -227,7 +227,7 @@ final class WidgetDataStoreTests: XCTestCase {
             countSuffix: "requests",
             periodDurationMs: CursorUsageMapper.billingPeriodMs
         )
-        XCTAssertEqual(requests.boundedSubtitle, "Resets in 30d 0h")
+        XCTAssertEqual(requests.boundedSubtitle, "Resets in 30d")
     }
 
     func testCreditsRenderDollarAndCountCombinedInvariantToMeterStyle() async {
